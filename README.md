@@ -1,0 +1,31 @@
+# Bear Marketplace
+
+COSC 458 marketplace for verified Morgan State email users. The foundation uses Node.js 24, SQLite, and plain HTML, CSS, and JavaScript.
+
+## Run locally
+
+Requires Node.js 24. No third-party packages to install.
+
+```sh
+cp .env.example .env
+node --env-file=.env server.mjs
+```
+
+Open http://127.0.0.1:3000. Enter a synthetic @morgan.edu test address and read the local code from the terminal. This local mode binds to loopback and is disabled in production. The server applies the versioned SQLite schema at startup. Run checks with `node --test` or `npm test`.
+
+## Hosted configuration
+
+Use a Node host with persistent storage. Set `NODE_ENV=production`, `HOST=0.0.0.0`, `DB_PATH` on the mounted volume, and `AUTH_SECRET` to a securely generated random secret at least 32 characters long. Serve the app over HTTPS. Provide `RESEND_API_KEY` and a verified sender in `EMAIL_FROM` for the real email flow. Keep secrets in host configuration. Run `node server.mjs`.
+
+## Integration contract
+
+- `GET /api/session` reports `{verified}`.
+- `POST /api/auth/request-code` accepts `{email}`.
+- `POST /api/auth/verify-code` accepts `{email,code}` and establishes a cookie session.
+- `POST /api/auth/logout` revokes the session and clears the cookie.
+- Feature modules register handlers in `createApp({ features })`. The server calls them only for a verified API request and passes `{req,res,url,db,user,json,reply}`. Return true after handling a route and false otherwise. `json()` reads the body. `reply(status, body)` sends JSON. Protected photos should send bytes with `Cache-Control: private, no-store`. Extend the explicit asset map with your HTML, JavaScript, and CSS paths.
+- Person 2 owns `POST /api/listings` and `PATCH/DELETE /api/listings/:id`. Person 3 owns `GET /api/listings` with `q`, `category`, `term`, `type`, and `mine=1` filters. Person 5 owns `GET /api/listings/:id` and its `/photo` and `/contact` subroutes. Person 4 owns `POST /api/ai/suggest`.
+- Serialize listings with `id,title,description,category,condition,term,type,priceCents,tradeTerms,pickupArea,photoUrl,createdAt`. Photo writes use `{mime,base64}` with at most 1 MiB of decoded image data. Omitting photo on edit retains it.
+- Type values are `sale,trade,free`. Term values are `fall,spring,summer`. Categories are `textbooks,electronics,dorm-furniture,supplies,clothing,other`. Conditions are `new,like-new,good,fair`. Pickup IDs use kebab-case of the agreed housing labels.
+
+Run `node --env-file=.env server/seed.mjs` to add three synthetic listings for local integration, one for each listing type and term. The featured pages and their routes will be added by their feature owners.

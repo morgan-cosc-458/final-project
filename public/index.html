@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | Bear Marketplace</title>
+  <link rel="stylesheet" href="/foundation.css">
+  <script type="module" src="/sign-in.js"></script>
+</head>
+<body>
+<main>
+  <h1>Bear Marketplace</h1>
+  <p id="intro">Sign in with your Morgan email to browse and post listings.</p>
+  <form id="request">
+    <label for="email">Morgan email</label>
+    <input id="email" name="email" type="email" autocomplete="email" placeholder="you@morgan.edu" required>
+    <button>Send sign-in code</button>
+  </form>
+  <form id="verify" hidden>
+    <label for="code">Six-digit code</label>
+    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required>
+    <button>Verify and sign in</button>
+  </form>
+  <button id="logout" hidden>Sign out</button>
+  <p id="message" role="status"></p>
+</main>
+</body>
+</html>

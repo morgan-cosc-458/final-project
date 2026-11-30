@@ -1,0 +1,94 @@
+import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { openDatabase } from './server/db.mjs';
+import { createAuth } from './server/auth.mjs';
+import { makeEmailSender } from './server/email.mjs';
+
+const assets = new Map([
+  ['/', ['index.html', 'text/html']],
+  ['/catalog.mjs', ['catalog.mjs', 'text/javascript']],
+  ['/sign-in.js', ['sign-in.js', 'text/javascript']],
+  ['/foundation.css', ['foundation.css', 'text/css']]
+]);
+
+function reply(res, status, body, cookie) {
+  if (cookie) res.setHeader('Set-Cookie', cookie);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+async function json(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw Object.assign(new Error('Send a JSON request.'), { status: 415 });
+  }
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    total += chunk.length;
+    if (total > 1_500_000) throw Object.assign(new Error('Request is too large.'), { status: 413 });
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString());
+  } catch {
+    throw Object.assign(new Error('Invalid JSON.'), { status: 400 });
+  }
+}
+
+export function createApp({ db, secret, sendCode, secure = false, now, features = [] }) {
+  const auth = createAuth({ db, secret, sendCode, secure, now });
+  return createServer(async (req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      const { pathname } = url;
+      if (req.method === 'GET' && assets.has(pathname)) {
+        const [file, mime] = assets.get(pathname);
+        const body = await readFile(new URL('./public/' + file, import.meta.url));
+        res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' });
+        return res.end(body);
+      }
+      if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin &&
+          req.headers.origin !== (secure ? 'https://' : 'http://') + req.headers.host) {
+        return reply(res, 403, { error: 'Cross-origin request denied.' });
+      }
+      if (req.method === 'GET' && pathname === '/api/session') {
+        return reply(res, 200, { verified: Boolean(auth.user(req)) });
+      }
+      if (req.method === 'POST') {
+        if (pathname === '/api/auth/request-code') return reply(res, ...await auth.request(await json(req)));
+        if (pathname === '/api/auth/verify-code') return reply(res, ...auth.verify(await json(req)));
+        if (pathname === '/api/auth/logout') return reply(res, ...auth.logout(req));
+      }
+      if (pathname.startsWith('/api/')) {
+        const user = auth.user(req);
+        if (!user) return reply(res, 401, { error: 'Verify your Morgan email to continue.' });
+        for (const feature of features) {
+          if (await feature({ req, res, url, db, user, json: () => json(req),
+            reply: (status, body) => reply(res, status, body) })) return;
+        }
+      }
+      return reply(res, 404, { error: 'This route is not available.' });
+    } catch (error) {
+      if (!res.headersSent) reply(res, error.status || 500, { error: error.status ? error.message : 'Something went wrong.' });
+      else res.end();
+      if (!error.status) console.error(error.message);
+    }
+  });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const env = process.env;
+  const secure = env.NODE_ENV === 'production';
+  if (secure && (!env.AUTH_SECRET || env.AUTH_SECRET.length < 32)) {
+    throw new Error('Set AUTH_SECRET to a random secret of at least 32 characters in production.');
+  }
+  const db = openDatabase(env.DB_PATH || 'data/bear.sqlite');
+  const host = env.HOST || '127.0.0.1';
+  const port = Number(env.PORT || 3000);
+  createApp({ db, secret: env.AUTH_SECRET || randomBytes(32), sendCode: makeEmailSender(env), secure })
+    .listen(port, host, () => console.log(`Bear Marketplace listening on ${host}:${port}`));
+}
