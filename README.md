@@ -29,3 +29,5 @@ Use a Node host with persistent storage. Set `NODE_ENV=production`, `HOST=0.0.0.
 - Type values are `sale,trade,free`. Term values are `fall,spring,summer`. Categories are `textbooks,electronics,dorm-furniture,supplies,clothing,other`. Conditions are `new,like-new,good,fair`. Pickup IDs use kebab-case of the agreed housing labels.
 
 Run `node --env-file=.env server/seed.mjs` to add three synthetic listings for local integration, one for each listing type and term. The featured pages and their routes will be added by their feature owners.
+
+Email sign-in limits are five guesses per code, one resend per address per minute, and thirty send attempts per ten-minute window across the demo. The shared catalog for frontend and backend modules is `public/catalog.mjs`. Person 3 owns visual styling for the integrated site.

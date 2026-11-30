@@ -44,5 +44,17 @@ export function openDatabase(path) {
       COMMIT;
     `);
   }
+  if (db.prepare('PRAGMA user_version').get().user_version === 1) {
+    db.exec(`
+      BEGIN;
+      CREATE TABLE email_delivery_budget (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        window_start INTEGER NOT NULL,
+        attempts INTEGER NOT NULL
+      ) STRICT;
+      PRAGMA user_version = 2;
+      COMMIT;
+    `);
+  }
   return db;
 }

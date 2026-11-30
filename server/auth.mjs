@@ -5,6 +5,8 @@ const sessionLifetime = 8 * 60 * 60;
 const codeLifetime = 10 * 60;
 const resendDelay = 60;
 const maxAttempts = 5;
+const deliveryWindow = 10 * 60;
+const deliveryLimit = 30;
 
 export function normalizeMorganEmail(value) {
   if (typeof value !== 'string') return null;
@@ -42,13 +44,34 @@ export function createAuth({ db, secret, sendCode, secure, now = () => Math.floo
       const time = now();
       const code = String(randomInt(1_000_000)).padStart(6, '0');
       const digest = codeDigest(email, code);
-      db.prepare('DELETE FROM email_codes WHERE expires_at <= ?').run(time);
-      const change = db.prepare(`
-        INSERT INTO email_codes VALUES (?, ?, ?, ?, 0)
-        ON CONFLICT(email) DO UPDATE SET digest=excluded.digest, expires_at=excluded.expires_at,
-          sent_at=excluded.sent_at, attempts=0 WHERE email_codes.sent_at <= ?
-      `).run(email, digest, time + codeLifetime, time, time - resendDelay);
-      if (!change.changes) return [429, { error: 'Wait one minute before requesting another code.' }];
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.prepare('DELETE FROM email_codes WHERE expires_at <= ?').run(time);
+        const change = db.prepare(`
+          INSERT INTO email_codes VALUES (?, ?, ?, ?, 0)
+          ON CONFLICT(email) DO UPDATE SET digest=excluded.digest, expires_at=excluded.expires_at,
+            sent_at=excluded.sent_at, attempts=0 WHERE email_codes.sent_at <= ?
+        `).run(email, digest, time + codeLifetime, time, time - resendDelay);
+        if (!change.changes) {
+          db.exec('ROLLBACK');
+          return [429, { error: 'Wait one minute before requesting another code.' }];
+        }
+        const budget = db.prepare(`
+          INSERT INTO email_delivery_budget VALUES (1, ?, 1)
+          ON CONFLICT(id) DO UPDATE SET
+            window_start = CASE WHEN window_start <= ? THEN excluded.window_start ELSE window_start END,
+            attempts = CASE WHEN window_start <= ? THEN 1 ELSE attempts + 1 END
+          WHERE window_start <= ? OR attempts < ?
+        `).run(time, time - deliveryWindow, time - deliveryWindow, time - deliveryWindow, deliveryLimit);
+        if (!budget.changes) {
+          db.exec('ROLLBACK');
+          return [429, { error: 'Too many sign-in codes were requested. Try again in a few minutes.' }];
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
       try {
         await sendCode(email, code);
       } catch {
