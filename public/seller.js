@@ -1,3 +1,6 @@
+import { mountNav } from '/nav.mjs';
+
+mountNav('sell');
 
 const form = document.querySelector('#listing-form');
 const message = document.querySelector('#seller-message');
@@ -17,7 +20,7 @@ let selectedPhoto = null;
 
 function showMessage(text, isError = false) {
   message.textContent = text;
-  message.style.color = isError ? 'crimson' : 'green';
+  message.dataset.error = String(isError);
 }
 
 function escapeHTML(value = '') {
@@ -136,8 +139,8 @@ function renderListings(listings) {
         <p>Category: ${escapeHTML(listing.category)}</p>
         ${listing.type === 'sale' ? `<p>Price: $${(listing.priceCents / 100).toFixed(2)}</p>` : ''}
         ${listing.type === 'trade' ? `<p>Trade: ${escapeHTML(listing.tradeTerms)}</p>` : ''}
-        <button type="button" data-edit="${listing.id}">Edit</button>
-        <button type="button" data-delete="${listing.id}">Delete</button>
+        <button class="btn btn-quiet" type="button" data-edit="${listing.id}">Edit</button>
+        <button class="btn btn-danger" type="button" data-delete="${listing.id}">Delete</button>
       </article>
     `;
   }).join('');
@@ -200,7 +203,11 @@ async function editListing(id) {
 }
 
 async function deleteListing(id) {
-  if (!confirm('Are you sure you want to delete this listing?')) {
+  const dialog = document.querySelector('#delete-dialog');
+  dialog.returnValue = 'cancel';
+  dialog.showModal();
+  await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+  if (dialog.returnValue !== 'delete') {
     return;
   }
 

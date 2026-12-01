@@ -60,7 +60,7 @@ export function parseListingQuery(params) {
   };
 }
 
-export function findListings(db, filters, userId) {
+export async function findListings(db, filters, userId) {
   const where = [];
   const values = [];
   for (const word of filters.words) {
@@ -80,18 +80,18 @@ export function findListings(db, filters, userId) {
   const sql = `SELECT ${listingColumns} FROM listings
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY created_at DESC, id DESC LIMIT ?`;
-  return db.prepare(sql).all(...values, feedLimit).map(serializeListing);
+  return (await db.all(sql, ...values, feedLimit)).map(serializeListing);
 }
 
-export function listingReads({ req, res, url, db, user, reply }) {
+export async function listingReads({ req, res, url, db, user, reply }) {
   if (!['GET', 'HEAD'].includes(req.method)) return false;
   const item = /^\/api\/listings\/(\d+)(\/photo)?$/.exec(url.pathname);
   if (item) {
     const id = Number(item[1]);
     const columns = item[2] ? 'photo, photo_mime' : listingColumns;
-    const row = Number.isSafeInteger(id) && db.prepare(
-      `SELECT ${columns} FROM listings WHERE id = ?`
-    ).get(id);
+    const row = Number.isSafeInteger(id) && await db.get(
+      `SELECT ${columns} FROM listings WHERE id = ?`, id
+    );
     if (!row) reply(404, { error: 'Listing not found.' });
     else if (item[2]) {
       res.writeHead(200, {
@@ -112,6 +112,6 @@ export function listingReads({ req, res, url, db, user, reply }) {
     reply(400, { error: error.message });
     return true;
   }
-  reply(200, { listings: findListings(db, filters, user.id) });
+  reply(200, { listings: await findListings(db, filters, user.id) });
   return true;
 }

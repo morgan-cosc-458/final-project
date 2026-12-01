@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: bear-marketplace
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: pnpm install --prod --frozen-lockfile
+    startCommand: node server.mjs
+    healthCheckPath: /api/session
+    envVars:
+      - key: NODE_VERSION
+        value: "24.22.3"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: LOCAL_EMAIL_CODES
+        value: "0"
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

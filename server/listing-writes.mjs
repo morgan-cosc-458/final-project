@@ -82,18 +82,6 @@ function validatePhoto(photo) {
   return { bytes, mime: photo.mime };
 }
 
-function runTransaction(db, work) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
-
 export async function handleListingWrites({ req, url, db, user, json, reply }) {
   const match = url.pathname.match(/^\/api\/listings\/(\d+)$/);
   const isCollection = url.pathname === '/api/listings';
@@ -103,18 +91,18 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
     const listing = validateListing(body);
     const photo = validatePhoto(body.photo);
 
-    const result = runTransaction(db, () => db.prepare(`
+    const result = await db.get(`
       INSERT INTO listings (
         seller_id, title, description, category, condition, term, type,
         price_cents, trade_terms, pickup_area, photo, photo_mime
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+    `,
       user.id, listing.title, listing.description, listing.category,
       listing.condition, listing.term, listing.type, listing.priceCents,
       listing.tradeTerms, listing.pickupArea, photo.bytes, photo.mime
-    ));
+    );
 
-    return reply(201, { listing: { id: Number(result.lastInsertRowid), ...listing } }) || true;
+    return reply(201, { listing: { id: result.id, ...listing } }) || true;
   }
 
   if (!match || !['PATCH', 'DELETE'].includes(req.method)) return false;
@@ -122,45 +110,27 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
   const id = Number(match[1]);
   if (!Number.isSafeInteger(id) || id <= 0) return reply(404, { error: 'Listing not found.' }) || true;
 
-  const existing = db.prepare(`
-    SELECT id FROM listings WHERE id = ? AND seller_id = ?
-  `).get(id, user.id);
-
-  if (!existing) return reply(404, { error: 'Listing not found.' }) || true;
-
   if (req.method === 'DELETE') {
-    db.prepare('DELETE FROM listings WHERE id = ? AND seller_id = ?').run(id, user.id);
+    const deleted = await db.run('DELETE FROM listings WHERE id = ? AND seller_id = ?', id, user.id);
+    if (!deleted.changes) return reply(404, { error: 'Listing not found.' }) || true;
     return reply(200, { deleted: true }) || true;
   }
+
+  const existing = await db.get('SELECT id FROM listings WHERE id = ? AND seller_id = ?', id, user.id);
+  if (!existing) return reply(404, { error: 'Listing not found.' }) || true;
 
   const body = await json();
   const listing = validateListing(body);
   const photo = body.photo === undefined ? null : validatePhoto(body.photo);
-
-  runTransaction(db, () => {
-    if (photo) {
-      db.prepare(`
-        UPDATE listings SET title = ?, description = ?, category = ?, condition = ?,
-          term = ?, type = ?, price_cents = ?, trade_terms = ?, pickup_area = ?,
-          photo = ?, photo_mime = ?
-        WHERE id = ? AND seller_id = ?
-      `).run(
-        listing.title, listing.description, listing.category, listing.condition,
-        listing.term, listing.type, listing.priceCents, listing.tradeTerms,
-        listing.pickupArea, photo.bytes, photo.mime, id, user.id
-      );
-    } else {
-      db.prepare(`
-        UPDATE listings SET title = ?, description = ?, category = ?, condition = ?,
-          term = ?, type = ?, price_cents = ?, trade_terms = ?, pickup_area = ?
-        WHERE id = ? AND seller_id = ?
-      `).run(
-        listing.title, listing.description, listing.category, listing.condition,
-        listing.term, listing.type, listing.priceCents, listing.tradeTerms,
-        listing.pickupArea, id, user.id
-      );
-    }
-  });
+  const updated = await db.run(`
+    UPDATE listings SET title = ?, description = ?, category = ?, condition = ?,
+      term = ?, type = ?, price_cents = ?, trade_terms = ?, pickup_area = ?
+      ${photo ? ', photo = ?, photo_mime = ?' : ''}
+    WHERE id = ? AND seller_id = ?
+  `, listing.title, listing.description, listing.category, listing.condition, listing.term,
+  listing.type, listing.priceCents, listing.tradeTerms, listing.pickupArea,
+  ...(photo ? [photo.bytes, photo.mime] : []), id, user.id);
+  if (!updated.changes) return reply(404, { error: 'Listing not found.' }) || true;
 
   return reply(200, { listing: { id, ...listing } }) || true;
 }

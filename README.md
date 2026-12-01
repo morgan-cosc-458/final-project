@@ -4,9 +4,10 @@ COSC 458 marketplace for verified Morgan State email users. The foundation uses 
 
 ## Run locally
 
-Requires Node.js 24. No third-party packages to install.
+Requires Node.js 24 and pnpm.
 
 ```sh
+pnpm install --frozen-lockfile
 cp .env.example .env
 node --env-file=.env server.mjs
 ```
@@ -15,7 +16,7 @@ Open http://127.0.0.1:3000. Enter a synthetic @morgan.edu test address and read 
 
 ## Hosted configuration
 
-Use a Node host with persistent storage. Set `NODE_ENV=production`, `HOST=0.0.0.0`, `DB_PATH` on the mounted volume, and `AUTH_SECRET` to a securely generated random secret at least 32 characters long. Serve the app over HTTPS. Provide `RESEND_API_KEY` and a verified sender in `EMAIL_FROM` for the real email flow. Keep secrets in host configuration. Run `node server.mjs`.
+Use a Node host. If you deploy with SQLite, mount persistent storage. Set `NODE_ENV=production`, `HOST=0.0.0.0`, `DB_PATH` on a mounted volume for SQLite or `DATABASE_URL` for Supabase, and `AUTH_SECRET` to a securely generated random secret at least 32 characters long. Serve the app over HTTPS. Provide `RESEND_API_KEY` and a verified sender in `EMAIL_FROM` for the real email flow. Keep secrets in host configuration. Run `node server.mjs`.
 
 ## Integration contract
 
@@ -48,3 +49,43 @@ Use **Messages** in the navigation to reopen conversations and reply.
 The browser checks for new messages every five seconds while the inbox
 is visible. The SQLite database keeps messages after a listing is removed.
 Only the verified buyer and seller can read or send messages in their thread.
+
+## Supabase PostgreSQL
+
+Install packages with `pnpm install --frozen-lockfile`. The server uses
+PostgreSQL when `DATABASE_URL` is set, and SQLite for local development
+when it is unset. Supabase supplies the database only. The Node app still
+serves the frontend, API, and Resend email-code flow.
+
+1. In Supabase, create a project and copy its **Session pooler** PostgreSQL
+   connection string from **Connect**. Replace the password placeholder and
+   percent-encode reserved characters in the password. Set `DATABASE_URL`
+   in the Git-ignored `.env` or the host environment. Keep the URL server-side.
+2. With the app stopped for writes during the final migration, import the
+   current SQLite database into the empty Supabase project.
+
+   ```sh
+   node --env-file=.env database/import-sqlite.mjs /path/to/market.sqlite
+   ```
+
+   The import creates the private `bear_marketplace` schema and verifies
+   the copied row counts before committing. It preserves IDs, account emails,
+   listing photos, conversations, and messages. It rejects repeat imports and
+   targets that already contain marketplace records. Existing codes and
+   sessions expire at cutover; users sign in again using a new code.
+3. Start with `node --env-file=.env server.mjs`. The app checks the cloud
+   schema before serving requests. Keep a copy of the SQLite source until the
+   hosted sign-in, listing CRUD, photos, and messages have been verified.
+
+Table relationships are in `database/001_supabase.sql`. The backend continues
+to enforce seller ownership and conversation participation. Supabase's Data API
+does not need access to the private schema. Tests use local SQLite and embedded
+PostgreSQL; a live Supabase connectivity check still requires project credentials.
+
+## Deploy on Render
+
+Create a Render Blueprint from the repository's `main` branch. The included
+`render.yaml` defines a free Node web service and generates `AUTH_SECRET`.
+Enter `DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM` when prompted.
+Use the imported Supabase database as the data source. The application
+does not need a local disk in this deployment.

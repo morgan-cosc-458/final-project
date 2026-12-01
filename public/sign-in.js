@@ -1,9 +1,14 @@
+import { marketplaceBrand } from '/nav.mjs';
+
+document.querySelector('#auth-header').append(marketplaceBrand('/'));
+
 const request = document.querySelector('#request');
 const verify = document.querySelector('#verify');
 const logout = document.querySelector('#logout');
 const message = document.querySelector('#message');
 const email = document.querySelector('#email');
 const code = document.querySelector('#code');
+const useExistingCode = document.querySelector('#use-existing-code');
 let requestedEmail;
 
 async function api(path, body) {
@@ -19,6 +24,9 @@ async function api(path, body) {
 
 function showSession(verified) {
   request.hidden = verified;
+  request.querySelector('button').textContent = 'Send sign-in code';
+  email.readOnly = false;
+  useExistingCode.hidden = false;
   verify.hidden = true;
   logout.hidden = !verified;
   document.querySelector('#browse').hidden = !verified;
@@ -40,19 +48,36 @@ function submit(form, handler) {
   });
 }
 
+function showCodeForm(address) {
+  requestedEmail = address;
+  request.querySelector('button').textContent = 'Resend code';
+  email.readOnly = true;
+  useExistingCode.hidden = true;
+  verify.hidden = false;
+  message.textContent = 'Enter the six-digit code from your Morgan inbox.';
+  code.value = '';
+  code.focus();
+}
+
 submit(request, async () => {
   const address = email.value;
   await api('/api/auth/request-code', { email: address });
-  requestedEmail = address;
-  verify.hidden = false;
-  message.textContent = 'Check your Morgan inbox for the sign-in code.';
-  code.value = '';
-  code.focus();
+  showCodeForm(address);
+});
+
+useExistingCode.addEventListener('click', () => {
+  if (email.reportValidity()) showCodeForm(email.value);
 });
 
 submit(verify, async () => {
   await api('/api/auth/verify-code', { email: requestedEmail, code: code.value });
-  showSession(true);
+  location.replace('/marketplace.html');
+});
+
+document.querySelector('#change-email').addEventListener('click', () => {
+  requestedEmail = undefined;
+  showSession(false);
+  email.focus();
 });
 
 logout.addEventListener('click', async () => {

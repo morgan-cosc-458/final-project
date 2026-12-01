@@ -39,19 +39,11 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function logoMark() {
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 32 32');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', 'logo-paw');
-  for (const [cx, cy, r] of [[16, 19.5, 6], [9, 12, 2.6], [14, 8.5, 2.6], [19.5, 9, 2.6], [24, 13, 2.6]]) {
-    const c = document.createElementNS(svgNS, 'circle');
-    c.setAttribute('cx', cx);
-    c.setAttribute('cy', cy);
-    c.setAttribute('r', r);
-    svg.append(c);
-  }
-  return svg;
+export function marketplaceBrand(href = '/marketplace.html') {
+  return el('a', { className: 'brand', href },
+    el('span', { className: 'brand-mark' },
+      el('img', { src: '/morgan-logo.png', width: 38, height: 38, alt: 'Morgan State University' })),
+    el('span', { className: 'brand-name', textContent: 'Bear Marketplace' }));
 }
 
 export const navLinks = [
@@ -64,9 +56,7 @@ export const navLinks = [
 
 export function mountNav(active, header = document.querySelector('#site-header')) {
   if (!header) return;
-  const brand = el('a', { className: 'brand', href: '/marketplace.html' },
-    el('span', { className: 'brand-mark' }, logoMark()),
-    el('span', { className: 'brand-name', textContent: 'Bear Marketplace' }));
+  const brand = marketplaceBrand();
 
   const list = el('ul', { className: 'nav-links' });
   for (const link of navLinks) {

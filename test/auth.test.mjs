@@ -29,7 +29,9 @@ test('HTTP email sign-in gates protected endpoints and revokes sessions', async 
   });
   assert.equal((await fetch(base)).status, 200);
   assert.equal((await fetch(base + '/api/test')).status, 401);
-  assert.equal((await post('/api/auth/request-code', { email: 'user@morgan.edu.example.com' })).status, 400);
+  for (const invalid of ['user@gmail.com', 'user@notmorgan.edu', 'user@morgan.edu.example.com']) {
+    assert.equal((await post('/api/auth/request-code', { email: invalid })).status, 400);
+  }
   assert.equal((await post('/api/auth/request-code', { email })).status, 200);
   assert.equal((await post('/api/auth/request-code', { email })).status, 429);
   const wrongCode = code === '000000' ? '000001' : '000000';

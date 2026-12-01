@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { asDataStore, connectPostgres } from './server/data-store.mjs';
 import { openDatabase } from './server/db.mjs';
 import { createAuth } from './server/auth.mjs';
 import { makeEmailSender } from './server/email.mjs';
@@ -18,7 +19,7 @@ const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/catalog.mjs', ['catalog.mjs', 'text/javascript']],
   ['/sign-in.js', ['sign-in.js', 'text/javascript']],
-  ['/foundation.css', ['foundation.css', 'text/css']],
+  ['/morgan-logo.png', ['morgan-logo.png', 'image/png']],
   // Person 3: marketplace, shared styles and navigation
   ['/marketplace.html', ['marketplace.html', 'text/html']],
   ['/marketplace.js', ['marketplace.js', 'text/javascript']],
@@ -55,6 +56,7 @@ async function json(req) {
 }
 
 export function createApp({ db, secret, sendCode, secure = false, now, features = [listingReads, handleListingWrites, messaging] }) {
+  db = asDataStore(db);
   const auth = createAuth({ db, secret, sendCode, secure, now });
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -64,7 +66,7 @@ export function createApp({ db, secret, sendCode, secure = false, now, features 
       if (req.method === 'GET' && assets.has(pathname)) {
         const [file, mime] = assets.get(pathname);
         const body = await readFile(new URL('./public/' + file, import.meta.url));
-        res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' });
+        res.writeHead(200, { 'Content-Type': mime.startsWith('text/') ? mime + '; charset=utf-8' : mime });
         return res.end(body);
       }
       if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin &&
@@ -72,15 +74,15 @@ export function createApp({ db, secret, sendCode, secure = false, now, features 
         return reply(res, 403, { error: 'Cross-origin request denied.' });
       }
       if (req.method === 'GET' && pathname === '/api/session') {
-        return reply(res, 200, { verified: Boolean(auth.user(req)) });
+        return reply(res, 200, { verified: Boolean(await auth.user(req)) });
       }
       if (req.method === 'POST') {
         if (pathname === '/api/auth/request-code') return reply(res, ...await auth.request(await json(req)));
-        if (pathname === '/api/auth/verify-code') return reply(res, ...auth.verify(await json(req)));
-        if (pathname === '/api/auth/logout') return reply(res, ...auth.logout(req));
+        if (pathname === '/api/auth/verify-code') return reply(res, ...await auth.verify(await json(req)));
+        if (pathname === '/api/auth/logout') return reply(res, ...await auth.logout(req));
       }
       if (pathname.startsWith('/api/')) {
-        const user = auth.user(req);
+        const user = await auth.user(req);
         if (!user) return reply(res, 401, { error: 'Verify your Morgan email to continue.' });
         for (const feature of features) {
           if (await feature({ req, res, url, db, user, json: () => json(req),
@@ -102,7 +104,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   if (secure && (!env.AUTH_SECRET || env.AUTH_SECRET.length < 32)) {
     throw new Error('Set AUTH_SECRET to a random secret of at least 32 characters in production.');
   }
-  const db = openDatabase(env.DB_PATH || 'data/bear.sqlite');
+  const db = env.DATABASE_URL ? connectPostgres(env.DATABASE_URL) : openDatabase(env.DB_PATH || 'data/bear.sqlite');
+  if (env.DATABASE_URL) await db.get('SELECT id FROM users LIMIT 1');
   const host = env.HOST || '127.0.0.1';
   const port = Number(env.PORT || 3000);
   createApp({ db, secret: env.AUTH_SECRET || randomBytes(32), sendCode: makeEmailSender(env), secure })

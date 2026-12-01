@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { PGlite } from '@electric-sql/pglite';
+import { createApp } from '../server.mjs';
+import { postgresStore } from '../server/data-store.mjs';
+import { applySchema, importSnapshot } from '../database/import-sqlite.mjs';
+
+test('PostgreSQL imports marketplace data and serves the same protected CRUD and messaging', async t => {
+  const pg = new PGlite();
+  const store = postgresStore({
+    connect: async () => ({
+      query: (sql, values) => sql.startsWith('CREATE SCHEMA') ? pg.exec(sql) : pg.query(sql, values),
+      release() {}
+    })
+  });
+  t.after(() => pg.close());
+  await applySchema(store);
+  await applySchema(store);
+  const image = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const snapshot = {
+    users: [
+      { id: 8, email: 'buyer@morgan.edu', verified_at: 1, display_name: 'Demo Buyer' },
+      { id: 12, email: 'seller@morgan.edu', verified_at: 1, display_name: 'Demo Seller' }
+    ],
+    listings: [{
+      id: 31, seller_id: 12, title: 'Demo lamp', description: 'Preview listing', category: 'other',
+      condition: 'good', term: 'fall', type: 'sale', price_cents: 1200, trade_terms: null,
+      pickup_area: null, photo: image, photo_mime: 'image/png', created_at: 1
+    }],
+    conversations: [{ id: 9, listing_id: 31, listing_title: 'Demo lamp', buyer_id: 8, seller_id: 12 }],
+    messages: [{ id: 4, conversation_id: 9, sender_id: 8, body: 'Is this available?', created_at: 1 }]
+  };
+  assert.deepEqual(await importSnapshot(store, snapshot), { users: 2, listings: 1, conversations: 1, messages: 1 });
+  await assert.rejects(importSnapshot(store, snapshot), /completed SQLite import/);
+
+  let code;
+  const app = createApp({ db: store, secret: 'postgres-test', sendCode: async (_, value) => { code = value; } })
+    .listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  t.after(() => new Promise(resolve => app.close(resolve)));
+  const base = 'http://127.0.0.1:' + app.address().port;
+  const api = (path, { cookie, method = 'GET', data } = {}) => fetch(base + path, {
+    method, headers: { ...(cookie ? { cookie } : {}), 'Content-Type': 'application/json' },
+    body: data === undefined ? undefined : JSON.stringify(data)
+  });
+
+  async function login(email) {
+    const sent = await api('/api/auth/request-code', { method: 'POST', data: { email } });
+    assert.equal(sent.status, 200);
+    const verified = await api('/api/auth/verify-code', { method: 'POST', data: { email, code } });
+    assert.equal(verified.status, 200);
+    return verified.headers.get('set-cookie').split(';')[0];
+  }
+
+  const buyer = await login('buyer@morgan.edu');
+  const seller = await login('seller@morgan.edu');
+  const third = await login('third@morgan.edu');
+  assert.equal((await api('/api/listings/31/photo')).status, 401);
+  const feed = await api('/api/listings?q=lamp&term=fall', { cookie: buyer });
+  assert.equal((await feed.json()).listings[0].sellerName, 'Demo Seller');
+  const photo = await api('/api/listings/31/photo', { cookie: buyer });
+  assert.deepEqual(Buffer.from(await photo.arrayBuffer()), image);
+
+  const item = {
+    title: 'Textbook', description: 'Some highlighting', category: 'textbooks', condition: 'good',
+    term: 'spring', type: 'free', priceCents: null, tradeTerms: null, pickupArea: null,
+    photo: { mime: 'image/png', base64: image.toString('base64') }
+  };
+  const created = await api('/api/listings', { method: 'POST', cookie: seller, data: item });
+  assert.equal(created.status, 201);
+  const { listing: { id } } = await created.json();
+  assert.equal(id, 32);
+  const itemPath = '/api/listings/' + id;
+  assert.equal((await api(itemPath, { method: 'PATCH', cookie: buyer, data: item })).status, 404);
+  assert.equal((await api(itemPath, { method: 'PATCH', cookie: seller, data: { ...item, title: 'Updated textbook' } })).status, 200);
+  assert.equal((await (await api(itemPath, { cookie: buyer })).json()).listing.title, 'Updated textbook');
+  assert.equal((await api(itemPath, { method: 'DELETE', cookie: seller })).status, 200);
+  assert.equal((await api(itemPath, { cookie: buyer })).status, 404);
+
+  const thread = '/api/conversations/9';
+  assert.equal((await api(thread, { cookie: third })).status, 404);
+  assert.equal((await (await api(thread, { cookie: seller })).json()).messages[0].body, 'Is this available?');
+  const reply = await api(thread + '/messages', { method: 'POST', cookie: seller, data: { body: 'Yes.' } });
+  assert.equal(reply.status, 201);
+  assert.equal((await (await api(thread, { cookie: buyer })).json()).messages.at(-1).body, 'Yes.');
+});
