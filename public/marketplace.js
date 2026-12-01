@@ -164,7 +164,7 @@ function render(listings) {
         free: ['Nothing free right now', 'Check back soon, or give away something you no longer need.'],
         mine: ['You have not posted anything yet', 'Create a listing and it will show up here.']
       }[state.view];
-      const sell = el('a', { className: 'btn btn-primary', href: '/sell.html' }, icon('plus'),
+      const sell = el('a', { className: 'btn btn-primary', href: '/seller.html' }, icon('plus'),
         document.createTextNode(state.view === 'free' ? 'Donate an item' : 'Sell an item'));
       showState({ kind: 'empty', title: empty[0], message: empty[1], action: sell });
     }
@@ -211,7 +211,13 @@ function card(listing) {
     el('div', { className: 'card-body' },
       el('h3', { className: 'card-title' }, link),
       tags,
-      el('div', { className: 'card-meta' }, pickup, time)));
+      el('div', { className: 'card-meta' }, pickup, time),
+      el('div', { className: 'card-contact' },
+        el('span', { textContent: listing.sellerName || 'Morgan seller' }),
+        ...(state.view === 'mine' ? [] : [el('a', {
+          href: '/messages.html?listing=' + listing.id,
+          textContent: 'Message seller'
+        })]))));
 }
 
 function resetFilters() {

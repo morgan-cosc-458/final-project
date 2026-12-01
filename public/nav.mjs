@@ -7,6 +7,7 @@ const svgNS = 'http://www.w3.org/2000/svg';
 
 const iconPaths = {
   home: ['M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z'],
+  message: ['M4 4h16v13H9l-5 4z', 'M8 9h8', 'M8 12h5'],
   gift: ['M4 11h16v10H4z', 'M2.5 7h19v4h-19z', 'M12 7v14', 'M12 7S10.5 3 8 3a2 2 0 0 0 0 4', 'M12 7s1.5-4 4-4a2 2 0 0 1 0 4'],
   list: ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3.5 6h.01', 'M3.5 12h.01', 'M3.5 18h.01'],
   plus: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 'M12 8v8', 'M8 12h8'],
@@ -57,7 +58,8 @@ export const navLinks = [
   { key: 'browse', href: '/marketplace.html', text: 'Browse', icon: 'home' },
   { key: 'free', href: '/marketplace.html?view=free', text: 'Free & Donate', icon: 'gift' },
   { key: 'mine', href: '/marketplace.html?view=mine', text: 'My listings', icon: 'list' },
-  { key: 'sell', href: '/sell.html', text: 'Sell an item', icon: 'plus' }
+  { key: 'messages', href: '/messages.html', text: 'Messages', icon: 'message' },
+  { key: 'sell', href: '/seller.html', text: 'Sell an item', icon: 'plus' }
 ];
 
 export function mountNav(active, header = document.querySelector('#site-header')) {

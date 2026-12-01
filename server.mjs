@@ -9,7 +9,12 @@ import { makeEmailSender } from './server/email.mjs';
 import { handleListingWrites } from './server/listing-writes.mjs';
 import { listingReads } from './server/listing-reads.mjs';
 
+import { messaging } from './server/messages.mjs';
+
 const assets = new Map([
+  ['/messages.html', ['messages.html', 'text/html']],
+  ['/messages.js', ['messages.js', 'text/javascript']],
+  ['/messages.css', ['messages.css', 'text/css']],
   ['/', ['index.html', 'text/html']],
   ['/catalog.mjs', ['catalog.mjs', 'text/javascript']],
   ['/sign-in.js', ['sign-in.js', 'text/javascript']],
@@ -49,7 +54,7 @@ async function json(req) {
   }
 }
 
-export function createApp({ db, secret, sendCode, secure = false, now, features = [listingReads, handleListingWrites] }) {
+export function createApp({ db, secret, sendCode, secure = false, now, features = [listingReads, handleListingWrites, messaging] }) {
   const auth = createAuth({ db, secret, sendCode, secure, now });
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

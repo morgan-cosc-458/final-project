@@ -28,8 +28,6 @@ Use a Node host with persistent storage. Set `NODE_ENV=production`, `HOST=0.0.0.
 - Serialize listings with `id,title,description,category,condition,term,type,priceCents,tradeTerms,pickupArea,photoUrl,createdAt`. Photo writes use `{mime,base64}` with at most 1 MiB of decoded image data. Omitting photo on edit retains it.
 - Type values are `sale,trade,free`. Term values are `fall,spring,summer`. Categories are `textbooks,electronics,dorm-furniture,supplies,clothing,other`. Conditions are `new,like-new,good,fair`. Pickup IDs use kebab-case of the agreed housing labels.
 
-Run `node --env-file=.env server/seed.mjs` to add three synthetic listings for local integration, one for each listing type and term. The featured pages and their routes will be added by their feature owners.
-
 Email sign-in limits are five guesses per code, one resend per address per minute, and thirty send attempts per ten-minute window across the demo. The shared catalog for frontend and backend modules is `public/catalog.mjs`. Person 3 owns visual styling for the integrated site.
 
 ## Integrated features
@@ -38,3 +36,15 @@ The marketplace feed is at `/marketplace.html` and the seller dashboard
 is at `/seller.html`. The server registers the listing write and read
 routes, including authenticated listing and photo reads. The buyer item
 page, seller contact flow, and AI integration are separate workstreams.
+
+## Demo listings and messages
+
+Run `node --env-file=.env server/seed.mjs` to load 25 fictional listings,
+with fictional seller names and bundled AI-generated product photos.
+The seed runs only in development and updates its sample data when rerun.
+
+From a listing, choose **Message seller** to open a private conversation.
+Use **Messages** in the navigation to reopen conversations and reply.
+The browser checks for new messages every five seconds while the inbox
+is visible. The SQLite database keeps messages after a listing is removed.
+Only the verified buyer and seller can read or send messages in their thread.

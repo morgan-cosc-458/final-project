@@ -290,3 +290,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.card-contact { display: flex; flex-wrap: wrap; gap: .35rem .8rem; justify-content: space-between; border-top: 1px solid var(--line); padding-top: .6rem; font-size: .9rem; }
+.card-contact span { color: var(--muted); }
+.card-contact a { position: relative; z-index: 1; font-weight: 700; }
+@media (max-width: 640px) { .nav-links { flex-wrap: wrap; } }

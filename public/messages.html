@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messages | Bear Marketplace</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/messages.css">
+  <script type="module" src="/messages.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <header class="site-header" id="site-header"></header>
+  <main class="page">
+    <section class="hero messages-heading">
+      <h1>Messages</h1>
+      <p class="lede">Talk with buyers and sellers about listings and pickup.</p>
+    </section>
+    <p id="message-status" role="status"></p>
+    <div class="inbox">
+      <aside class="panel thread-list">
+        <h2>Conversations</h2>
+        <div id="threads">Loading conversations…</div>
+      </aside>
+      <section class="panel thread-panel" aria-labelledby="thread-title">
+        <h2 id="thread-title">Select a conversation</h2>
+        <p id="thread-person"></p>
+        <ol id="messages" aria-label="Messages"></ol>
+        <form id="compose" hidden>
+          <label class="visually-hidden" for="body">Your message</label>
+          <textarea id="body" class="textarea" maxlength="1000" rows="2" placeholder="Write a message" required></textarea>
+          <button class="btn btn-primary">Send</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

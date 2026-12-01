@@ -1,0 +1,18 @@
+.messages-heading { margin-bottom: 1.25rem; }
+.inbox { display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.3fr); gap: 1rem; align-items: start; }
+.thread-list, .thread-panel { padding: 1rem; min-width: 0; }
+.thread-list h2, .thread-panel h2 { font-size: 1.2rem; margin-bottom: .5rem; }
+.thread-link { display: grid; padding: .65rem; border-radius: var(--radius-sm); text-decoration: none; overflow-wrap: anywhere; }
+.thread-link:hover, .thread-link[aria-current] { background: var(--brand-soft); }
+.thread-link span, #thread-person, #message-status { color: var(--muted); font-size: .9rem; }
+.thread-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#messages { display: grid; gap: .6rem; max-height: 48vh; overflow: auto; padding: .6rem; margin: .75rem 0; list-style: none; }
+#messages li { justify-self: start; max-width: 88%; border-radius: var(--radius); padding: .55rem .75rem; background: var(--surface-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+#messages .sent { justify-self: end; background: var(--brand-soft); }
+#messages time { display: block; font-size: .75rem; color: var(--muted); }
+#compose { display: flex; align-items: end; gap: .5rem; }
+#compose textarea { flex: 1; min-width: 0; }
+@media (max-width: 680px) {
+  .inbox { grid-template-columns: 1fr; }
+  #threads { max-height: 14rem; overflow: auto; }
+}

@@ -10,7 +10,8 @@ const maxQueryWords = 6;
 // Public listing columns only. Seller ID, seller email, and photo bytes never leave the server.
 export const listingColumns = `
   id, title, description, category, condition, term, type,
-  price_cents, trade_terms, pickup_area, created_at
+  price_cents, trade_terms, pickup_area, created_at,
+  (SELECT display_name FROM users WHERE users.id = listings.seller_id) AS seller_name
 `;
 
 export function serializeListing(row) {
@@ -25,6 +26,7 @@ export function serializeListing(row) {
     priceCents: row.price_cents ?? null,
     tradeTerms: row.trade_terms ?? null,
     pickupArea: row.pickup_area ?? null,
+    sellerName: row.seller_name ?? null,
     photoUrl: `/api/listings/${row.id}/photo`,
     createdAt: new Date(row.created_at * 1000).toISOString()
   };

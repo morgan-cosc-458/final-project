@@ -21,7 +21,10 @@ test('seed data survives reopening SQLite and seeding again', (t) => {
     rmSync(dir, { recursive: true, force: true });
   });
   assert.deepEqual(db.prepare("SELECT type || ':' || term AS label FROM listings ORDER BY id")
-    .all().map(({ label }) => label), ['sale:fall', 'trade:spring', 'free:summer']);
+    .all().slice(0, 3).map(({ label }) => label), ['sale:fall', 'trade:spring', 'free:summer']);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM listings').get().count, 25);
+  assert.equal(db.prepare(`SELECT count(*) AS count FROM listings JOIN users ON users.id = seller_id
+    WHERE display_name IS NOT NULL AND photo_mime = 'image/jpeg' AND length(photo) > 1000`).get().count, 25);
   assert.throws(() => db.exec("UPDATE listings SET price_cents = NULL WHERE type = 'sale'"), /constraint/i);
   assert.throws(() => db.exec('UPDATE listings SET seller_id = -1'), /foreign key/i);
 });

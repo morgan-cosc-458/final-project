@@ -56,5 +56,32 @@ export function openDatabase(path) {
       COMMIT;
     `);
   }
+  if (db.prepare('PRAGMA user_version').get().user_version === 2) {
+    db.exec(`
+      BEGIN;
+      ALTER TABLE users ADD COLUMN display_name TEXT;
+      CREATE TABLE conversations (
+        id INTEGER PRIMARY KEY,
+        listing_id INTEGER REFERENCES listings(id) ON DELETE SET NULL,
+        listing_title TEXT NOT NULL,
+        buyer_id INTEGER NOT NULL REFERENCES users(id),
+        seller_id INTEGER NOT NULL REFERENCES users(id),
+        CHECK (buyer_id <> seller_id),
+        UNIQUE (listing_id, buyer_id)
+      ) STRICT;
+      CREATE INDEX conversations_buyer ON conversations(buyer_id);
+      CREATE INDEX conversations_seller ON conversations(seller_id);
+      CREATE TABLE messages (
+        id INTEGER PRIMARY KEY,
+        conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+        sender_id INTEGER NOT NULL REFERENCES users(id),
+        body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 1000),
+        created_at INTEGER NOT NULL DEFAULT (unixepoch())
+      ) STRICT;
+      CREATE INDEX messages_thread ON messages(conversation_id, id);
+      PRAGMA user_version = 3;
+      COMMIT;
+    `);
+  }
   return db;
 }

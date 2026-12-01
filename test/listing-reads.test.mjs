@@ -83,14 +83,14 @@ test('feed returns public fields only, newest first with a stable tie-break', as
   assert.deepEqual(titles(body), ['Hoodie 100% cotton', 'Box fan', 'Chemistry textbook', 'Desk lamp', 'Calculus textbook']);
   const listing = body.listings.find((l) => l.title === 'Desk lamp');
   assert.deepEqual(Object.keys(listing).sort(), ['category', 'condition', 'createdAt', 'description', 'id', 'photoUrl',
-    'pickupArea', 'priceCents', 'term', 'title', 'tradeTerms', 'type'].sort());
+    'pickupArea', 'priceCents', 'sellerName', 'term', 'title', 'tradeTerms', 'type'].sort());
   assert.equal(listing.photoUrl, `/api/listings/${listing.id}/photo`);
   assert.equal(listing.pickupArea, 'legacy-hall');
   assert.equal(listing.priceCents, null);
   assert.equal(listing.createdAt, new Date(200_000).toISOString());
   const raw = JSON.stringify(body);
   assert.doesNotMatch(raw, /@morgan\.edu/);
-  assert.doesNotMatch(raw, /seller/i);
+  assert.doesNotMatch(raw, /sellerId|seller_id|sellerEmail|@morgan\.edu/i);
   assert.doesNotMatch(raw, /iVBOR/);
 });
 
