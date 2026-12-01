@@ -295,3 +295,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card-contact span { color: var(--muted); }
 .card-contact a { position: relative; z-index: 1; font-weight: 700; }
 @media (max-width: 640px) { .nav-links { flex-wrap: wrap; } }
+
+.item-detail { margin-top: 1rem; padding: clamp(1rem, 4vw, 2rem); overflow-wrap: anywhere; }
+.item-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 1rem; }
+.item-detail img { width: 100%; max-height: 34rem; object-fit: contain; }
+#item-description { white-space: pre-wrap; }
+#item-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem 1rem; margin: 1rem 0; }
+#item-facts dt { font-weight: 700; }
+#item-facts dd { margin: 0; }
+@media (max-width: 680px) { .item-detail-grid { grid-template-columns: 1fr; } }

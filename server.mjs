@@ -9,9 +9,12 @@ import { makeEmailSender } from './server/email.mjs';
 import { handleListingWrites } from './server/listing-writes.mjs';
 import { listingReads } from './server/listing-reads.mjs';
 
+import { createAiFeature } from './server/ai.mjs';
 import { messaging } from './server/messages.mjs';
 
 const assets = new Map([
+  ['/item.html', ['item.html', 'text/html']],
+  ['/item.js', ['item.js', 'text/javascript']],
   ['/messages.html', ['messages.html', 'text/html']],
   ['/messages.js', ['messages.js', 'text/javascript']],
   ['/messages.css', ['messages.css', 'text/css']],
@@ -36,7 +39,7 @@ function reply(res, status, body, cookie) {
   res.end(JSON.stringify(body));
 }
 
-async function json(req) {
+async function json(req, limit = 1_500_000) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw Object.assign(new Error('Send a JSON request.'), { status: 415 });
   }
@@ -44,7 +47,7 @@ async function json(req) {
   let total = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     total += chunk.length;
-    if (total > 1_500_000) throw Object.assign(new Error('Request is too large.'), { status: 413 });
+    if (total > limit) throw Object.assign(new Error('Request is too large.'), { status: 413 });
     chunks.push(chunk);
   }
   try {
@@ -54,7 +57,7 @@ async function json(req) {
   }
 }
 
-export function createApp({ db, secret, sendCode, secure = false, now, features = [listingReads, handleListingWrites, messaging] }) {
+export function createApp({ db, secret, sendCode, secure = false, now, ai = {}, features = [listingReads, handleListingWrites, messaging, createAiFeature(ai)] }) {
   const auth = createAuth({ db, secret, sendCode, secure, now });
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -83,7 +86,7 @@ export function createApp({ db, secret, sendCode, secure = false, now, features 
         const user = auth.user(req);
         if (!user) return reply(res, 401, { error: 'Verify your Morgan email to continue.' });
         for (const feature of features) {
-          if (await feature({ req, res, url, db, user, json: () => json(req),
+          if (await feature({ req, res, url, db, user, json: limit => json(req, limit),
             reply: (status, body) => reply(res, status, body) })) return;
         }
       }
@@ -105,6 +108,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const db = openDatabase(env.DB_PATH || 'data/bear.sqlite');
   const host = env.HOST || '127.0.0.1';
   const port = Number(env.PORT || 3000);
-  createApp({ db, secret: env.AUTH_SECRET || randomBytes(32), sendCode: makeEmailSender(env), secure })
+  createApp({ db, secret: env.AUTH_SECRET || randomBytes(32), sendCode: makeEmailSender(env), secure, ai: { env } })
     .listen(port, host, () => console.log(`Bear Marketplace listening on ${host}:${port}`));
 }

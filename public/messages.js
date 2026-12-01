@@ -15,20 +15,24 @@ function element(tag, text, className = '') {
   return Object.assign(document.createElement(tag), { textContent: text, className });
 }
 
-async function api(path, data) {
-  const response = await fetch(path, data === undefined ? {} : {
+async function api(path, data, signal) {
+  const response = await fetch(path, data === undefined ? { signal } : {
+    signal,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   });
-  if (response.status === 401) location.replace('/');
+  if (response.status === 401) {
+    location.replace('/');
+    throw new Error('Your session expired. Sign in again.');
+  }
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
   return result;
 }
 
-async function loadThreads() {
-  const { conversations } = await api('/api/conversations');
+async function loadThreads(signal) {
+  const { conversations } = await api('/api/conversations', undefined, signal);
   threads.replaceChildren();
   if (!conversations.length) {
     threads.textContent = 'No conversations yet. Find an item and message its seller.';
@@ -66,9 +70,12 @@ function showThread({ conversation, messages }) {
 }
 
 async function refresh() {
-  const pending = [loadThreads()];
-  if (threadId) pending.push(api('/api/conversations/' + threadId).then(showThread));
-  await Promise.all(pending);
+  const signal = AbortSignal.timeout(8000);
+  const pending = [loadThreads(signal)];
+  if (threadId) pending.push(api('/api/conversations/' + threadId, undefined, signal).then(showThread));
+  const results = await Promise.allSettled(pending);
+  const failed = results.find(result => result.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 composer.addEventListener('submit', async event => {
@@ -81,7 +88,6 @@ composer.addEventListener('submit', async event => {
   try {
     showThread(await api('/api/conversations/' + threadId + '/messages', { body }));
     if (input.value.trim() === body) input.value = '';
-    await loadThreads();
   } catch (error) {
     status.textContent = error.message;
   } finally {
@@ -89,24 +95,31 @@ composer.addEventListener('submit', async event => {
   }
 });
 
-try {
-  if (listingId && !threadId) {
-    const { conversation } = await api('/api/conversations', { listingId });
-    threadId = conversation.id;
-    history.replaceState(null, '', '/messages.html?thread=' + threadId);
-  }
-  await refresh();
-  async function poll() {
-    try {
-      if (!document.hidden && !composer.querySelector('button').disabled) await refresh();
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      setTimeout(poll, 5000);
+let contactAttempted = false;
+let pollError = '';
+
+async function poll() {
+  try {
+    if (document.hidden || composer.querySelector('button').disabled) return;
+    if (listingId && !threadId && !contactAttempted) {
+      const { conversation } = await api('/api/listings/' + listingId + '/contact', {}, AbortSignal.timeout(8000));
+      threadId = conversation.id;
+      history.replaceState(null, '', '/messages.html?thread=' + threadId);
     }
+    await refresh();
+    if (pollError && status.textContent === pollError) status.textContent = '';
+    pollError = '';
+  } catch (error) {
+    if (listingId && !threadId && [400, 404].includes(error.status)) {
+      contactAttempted = true;
+      status.textContent = error.message;
+      return;
+    }
+    pollError = error.status ? error.message : 'Messages could not load. Retrying…';
+    status.textContent = pollError;
+  } finally {
+    setTimeout(poll, 5000);
   }
-  setTimeout(poll, 5000);
-} catch (error) {
-  status.textContent = error.message;
-  await loadThreads().catch(() => {});
 }
+
+poll();
