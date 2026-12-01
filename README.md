@@ -19,15 +19,15 @@ The optional seed loads 25 fictional listings and bundled demo photos into the c
 
 1. **Browse** shows the newest listings. Enter keywords and combine category, semester, and listing type filters. **Free & Donate** is a listing-type filter inside Browse. **My Listings** shows items owned by your account.
 2. Open a listing title to view its photo, description, price or trade terms, condition, category, semester, pickup area, seller display name, and posting date. **Message seller** starts or reopens a private conversation. Messages are visible only to the buyer and seller.
-3. From **My Listings**, choose **Create listing** to create a sale, trade, or free listing. Sale requires a price and trade requires trade terms. Add one JPEG, PNG, or WebP photo up to 1 MiB and 16 megapixels. **Donate an item** opens this form with Free selected.
+3. From **My Listings**, choose **Create listing** to create a sale, trade, or free listing. Sale requires a price and trade requires trade terms. Choose one JPEG, PNG, or WebP photo up to 10 MiB. The browser resizes and compresses large photos before uploading. **Donate an item** opens this form with Free selected.
 4. Use **Edit listing** from your own item or open the seller dashboard. Saving an edit retains the photo unless you choose a replacement. Delete from the dashboard. Existing conversation messages remain accessible after the listing is deleted.
 5. Use **Messages** to reopen threads and reply. The inbox refreshes every five seconds while visible.
 
 ## AI Listing Assistant
 
-For a local demo, add `AI_MOCK=1` to `.env` and restart. For provider-backed suggestions, configure `OPENAI_API_KEY` and `OPENAI_MODEL` with a Chat Completions model that supports strict JSON Schema output. Store the key in server configuration. Production ignores mock mode.
+For a local demo, add `AI_MOCK=1` to `.env` and restart. For provider-backed suggestions, set `OPENAI_API_KEY` on the server. The model defaults to `gpt-4o-mini`; `OPENAI_MODEL` can override it with a Chat Completions model that supports Structured Outputs. Store the key in server configuration. Production ignores mock mode.
 
-Enter a draft title and item notes, and optionally select a category and condition. Choose **Generate AI Suggestions**, review the preview and recommendations, then choose **Apply Suggestions** or **Discard**. Applying modifies the draft fields only. Review the facts before saving. Manual listing creation remains available when AI is disabled or unavailable.
+Enter a draft title and item notes, and optionally select a category and condition. Choose **Get listing suggestions**, review the preview and recommendations, then choose **Apply Suggestions** or **Discard**. Applying modifies the draft fields only. Review the facts before saving. When the AI provider is unavailable, the form labels its rule-based fallback as basic suggestions. Manual listing creation stays available.
 
 Provider requests include only title, up to 1,500 characters of notes, category, and condition. Common email and phone-like patterns are redacted. Keep personal information out of notes because pattern matching cannot detect every form of personal information.
 

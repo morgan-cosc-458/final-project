@@ -9,6 +9,8 @@ const editor = document.querySelector('#listing-editor');
 const editorHeading = document.querySelector('#create-heading');
 const newListing = document.querySelector('#new-listing');
 const inventoryCount = document.querySelector('#inventory-count');
+const maxListingPhotoBytes = 10 * 1024 * 1024;
+const maxStoredPhotoBytes = 1024 * 1024;
 const message = document.querySelector('#seller-message');
 const listingsContainer = document.querySelector('#my-listings');
 const listingId = document.querySelector('#listing-id');
@@ -125,8 +127,8 @@ photoInput.addEventListener('change', () => {
     return;
   }
 
-  if (file.size > 1024 * 1024) {
-    showMessage('Your photo must be no larger than 1 MB.', true);
+  if (file.size > maxListingPhotoBytes) {
+    showMessage('Your photo must be no larger than 10 MB.', true);
     photoInput.value = '';
     selectedPhoto = null;
     return;
@@ -137,6 +139,31 @@ photoInput.addEventListener('change', () => {
   previewImage.src = previewUrl;
   previewImage.hidden = false;
 });
+
+async function optimizePhoto(file) {
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error('This photo could not be opened. Try another JPEG, PNG, or WebP image.');
+  });
+  try {
+    if (file.size <= maxStoredPhotoBytes && image.width * image.height <= 16_000_000) return file;
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) throw new Error('Your browser could not optimize this photo.');
+    for (const maxSide of [1600, 1200, 900, 640]) {
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.84));
+      if (blob?.size && blob.size <= maxStoredPhotoBytes) return blob;
+    }
+    throw new Error('Could not optimize this photo. Try a smaller image.');
+  } finally {
+    image.close();
+  }
+}
 
 function readPhoto(file) {
   return new Promise((resolve, reject) => {
@@ -357,7 +384,7 @@ form.addEventListener('submit', async event => {
     };
 
     if (selectedPhoto) {
-      body.photo = await readPhoto(selectedPhoto);
+      body.photo = await readPhoto(await optimizePhoto(selectedPhoto));
     }
 
     const url = isEditing
@@ -448,7 +475,9 @@ aiButton.addEventListener('click', async () => {
       return li;
     }));
     aiPreview.hidden = false;
-    aiStatus.textContent = 'Review the suggestions and check all item facts before applying them.';
+    aiStatus.textContent = result.source === 'basic'
+      ? 'AI is unavailable. Basic suggestions are ready to review.'
+      : 'Review the AI suggestions and check the item details before applying.';
   } catch (error) {
     if (version === aiDraftVersion) aiStatus.textContent = error.message;
   } finally {

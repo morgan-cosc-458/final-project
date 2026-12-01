@@ -69,7 +69,7 @@ test('AI sends only curated draft fields and validates provider output', async t
   assert.equal(payload.store, false);
   assert.match(payload.messages[1].content, /email removed/);
   assert.doesNotMatch(payload.messages[1].content, /example\.test|unused|accountId/);
-  assert.equal((await suggest({ ...draft, title: 'malformed' })).status, 502);
+  assert.equal((await (await suggest({ ...draft, title: 'malformed' })).json()).source, 'basic');
 });
 
 test('AI handles missing configuration, provider failures and provider timeout', async t => {
@@ -83,9 +83,11 @@ test('AI handles missing configuration, provider failures and provider timeout',
       throw signal.reason;
     }
   });
-  assert.equal((await disabled(draft)).status, 503);
-  assert.equal((await failed(draft)).status, 502);
-  assert.equal((await timedOut(draft)).status, 504);
+  for (const request of [disabled, failed, timedOut]) {
+    const response = await request(draft);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).source, 'basic');
+  }
 });
 
 test('AI suppresses a provider condition when the seller selected none', async t => {
@@ -99,4 +101,22 @@ test('AI suppresses a provider condition when the seller selected none', async t
   const response = await suggest({ title: 'Textbook', description: '' });
   assert.equal(response.status, 200);
   assert.equal((await response.json()).suggestion.condition, null);
+});
+
+test('an API key alone enables the provider with the default model', async t => {
+  let model;
+  const suggest = await start(t, {
+    env: { OPENAI_API_KEY: 'fixture-value' },
+    fetchImpl: async (_url, options) => {
+      model = JSON.parse(options.body).model;
+      return Response.json({ choices: [{ message: { content: JSON.stringify({
+        title: 'Used textbook', description: 'Has notes.', category: 'textbooks',
+        condition: 'good', recommendations: []
+      }) } }] });
+    }
+  });
+  const response = await suggest(draft);
+  assert.equal(response.status, 200);
+  assert.equal(model, 'gpt-4o-mini');
+  assert.equal((await response.json()).source, undefined);
 });

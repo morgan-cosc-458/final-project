@@ -95,18 +95,18 @@
             <option value="one-calvert-plaza">One Calvert Plaza</option>
           </select>
 
-          <label for="photo">Listing photo (JPEG, PNG, or WebP; max 1 MB)</label>
+          <label for="photo">Listing photo (JPEG, PNG, or WebP; up to 10 MB)</label>
           <input class="input" id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required>
 
           <div id="photo-preview">
-            <p>Photo preview will appear here.</p>
+            <p>Larger photos are optimized automatically when you save.</p>
             <img id="preview-image" alt="Listing photo preview" hidden>
           </div>
 
           <section aria-labelledby="ai-heading">
             <h4 id="ai-heading">AI Listing Assistant</h4>
             <p>Suggestions use your title, description excerpt, category, and condition. Keep personal information out of listing drafts.</p>
-            <button class="btn btn-primary" id="generate-ai" type="button">Generate AI Suggestions</button>
+            <button class="btn btn-primary" id="generate-ai" type="button">Get listing suggestions</button>
             <p id="ai-status" role="status"></p>
             <div id="ai-preview" hidden>
               <p id="ai-suggestion"></p>
