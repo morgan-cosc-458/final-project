@@ -6,12 +6,20 @@ import { resolve } from 'node:path';
 import { openDatabase } from './server/db.mjs';
 import { createAuth } from './server/auth.mjs';
 import { makeEmailSender } from './server/email.mjs';
+import { listingReads } from './server/listing-reads.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/catalog.mjs', ['catalog.mjs', 'text/javascript']],
   ['/sign-in.js', ['sign-in.js', 'text/javascript']],
-  ['/foundation.css', ['foundation.css', 'text/css']]
+  ['/foundation.css', ['foundation.css', 'text/css']],
+  // Person 3: marketplace, shared styles and navigation
+  ['/marketplace.html', ['marketplace.html', 'text/html']],
+  ['/marketplace.js', ['marketplace.js', 'text/javascript']],
+  ['/marketplace-state.mjs', ['marketplace-state.mjs', 'text/javascript']],
+  ['/labels.mjs', ['labels.mjs', 'text/javascript']],
+  ['/nav.mjs', ['nav.mjs', 'text/javascript']],
+  ['/styles.css', ['styles.css', 'text/css']]
 ]);
 
 function reply(res, status, body, cookie) {
@@ -89,6 +97,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const db = openDatabase(env.DB_PATH || 'data/bear.sqlite');
   const host = env.HOST || '127.0.0.1';
   const port = Number(env.PORT || 3000);
-  createApp({ db, secret: env.AUTH_SECRET || randomBytes(32), sendCode: makeEmailSender(env), secure })
+  createApp({ db, secret: env.AUTH_SECRET || randomBytes(32), sendCode: makeEmailSender(env), secure,
+    features: [listingReads] })
     .listen(port, host, () => console.log(`Bear Marketplace listening on ${host}:${port}`));
 }

@@ -21,6 +21,7 @@ function showSession(verified) {
   request.hidden = verified;
   verify.hidden = true;
   logout.hidden = !verified;
+  document.querySelector('#browse').hidden = !verified;
   message.textContent = verified ? 'Your Morgan email is verified.' : '';
 }
 
