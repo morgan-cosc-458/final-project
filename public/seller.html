@@ -13,6 +13,8 @@
     <h1>Bear Marketplace</h1>
     <nav>
       <a href="/marketplace.html">Marketplace</a>
+      <a href="/messages.html">Messages</a>
+      <a href="/">Account</a>
       <a href="/seller.html" aria-current="page">My Listings</a>
     </nav>
   </header>
@@ -27,7 +29,7 @@
       <section aria-labelledby="create-heading">
         <h3 id="create-heading">Create a Listing</h3>
 
-        <form id="listing-form">
+        <form id="listing-form" hidden>
           <input type="hidden" id="listing-id">
 
           <label for="title">Item title</label>
@@ -106,6 +108,19 @@
             <p>Photo preview will appear here.</p>
             <img id="preview-image" alt="Listing photo preview" hidden>
           </div>
+
+          <section aria-labelledby="ai-heading">
+            <h4 id="ai-heading">AI Listing Assistant</h4>
+            <p>Suggestions use your title, description excerpt, category, and condition. Keep personal information out of listing drafts.</p>
+            <button id="generate-ai" type="button">Generate AI Suggestions</button>
+            <p id="ai-status" role="status"></p>
+            <div id="ai-preview" hidden>
+              <p id="ai-suggestion"></p>
+              <ul id="ai-recommendations"></ul>
+              <button id="apply-ai" type="button">Apply Suggestions</button>
+              <button id="discard-ai" type="button">Discard</button>
+            </div>
+          </section>
 
           <button id="save-listing" type="submit">Create Listing</button>
           <button id="cancel-edit" type="button" hidden>Cancel Edit</button>

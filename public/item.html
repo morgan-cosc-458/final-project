@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Item details | Bear Marketplace</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/item.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to item</a>
+<div class="app-shell">
+  <header class="site-header" id="site-header"></header>
+  <main id="main" class="page" tabindex="-1">
+    <a href="/marketplace.html">Back to marketplace</a>
+    <p id="item-status" role="status">Loading listing…</p>
+    <button id="item-retry" class="btn" hidden>Try again</button>
+    <a href="/" id="item-sign-in" hidden>Sign in</a>
+    <article class="panel item-detail" id="item-detail" hidden>
+      <h1 id="item-title"></h1>
+      <div class="item-detail-grid">
+        <div>
+          <img id="item-photo">
+          <p id="item-no-photo" hidden>Photo unavailable.</p>
+        </div>
+        <div>
+          <p id="item-description"></p>
+          <dl id="item-facts"></dl>
+          <a class="btn btn-primary" id="item-action"></a>
+        </div>
+      </div>
+    </article>
+  </main>
+</div>
+</body>
+</html>

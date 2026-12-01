@@ -1,4 +1,10 @@
 import { categories, conditions, terms, listingTypes, pickupAreas } from '../public/catalog.mjs';
+import { matchesImageFormat } from './image-format.mjs';
+import { listingColumns, serializeListing } from './listing-reads.mjs';
+
+function listingResponse(db, id, userId) {
+  return { listing: serializeListing(db.prepare(`SELECT ${listingColumns} FROM listings WHERE id = ?`).get(id), userId) };
+}
 
 const MAX_PHOTO_BYTES = 1024 * 1024;
 const allowedPhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -79,6 +85,7 @@ function validatePhoto(photo) {
     throw invalid('Photo must be no larger than 1 MB.');
   }
 
+  if (!matchesImageFormat(bytes, photo.mime)) throw invalid('Choose a valid JPEG, PNG, or WebP photo up to 16 megapixels.');
   return { bytes, mime: photo.mime };
 }
 
@@ -114,7 +121,7 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
       listing.tradeTerms, listing.pickupArea, photo.bytes, photo.mime
     ));
 
-    return reply(201, { listing: { id: Number(result.lastInsertRowid), ...listing } }) || true;
+    return reply(201, listingResponse(db, Number(result.lastInsertRowid), user.id)) || true;
   }
 
   if (!match || !['PATCH', 'DELETE'].includes(req.method)) return false;
@@ -129,7 +136,8 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
   if (!existing) return reply(404, { error: 'Listing not found.' }) || true;
 
   if (req.method === 'DELETE') {
-    db.prepare('DELETE FROM listings WHERE id = ? AND seller_id = ?').run(id, user.id);
+    const deleted = db.prepare('DELETE FROM listings WHERE id = ? AND seller_id = ?').run(id, user.id);
+    if (!deleted.changes) return reply(404, { error: 'Listing not found.' }) || true;
     return reply(200, { deleted: true }) || true;
   }
 
@@ -137,9 +145,9 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
   const listing = validateListing(body);
   const photo = body.photo === undefined ? null : validatePhoto(body.photo);
 
-  runTransaction(db, () => {
+  const updated = runTransaction(db, () => {
     if (photo) {
-      db.prepare(`
+      return db.prepare(`
         UPDATE listings SET title = ?, description = ?, category = ?, condition = ?,
           term = ?, type = ?, price_cents = ?, trade_terms = ?, pickup_area = ?,
           photo = ?, photo_mime = ?
@@ -150,7 +158,7 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
         listing.pickupArea, photo.bytes, photo.mime, id, user.id
       );
     } else {
-      db.prepare(`
+      return db.prepare(`
         UPDATE listings SET title = ?, description = ?, category = ?, condition = ?,
           term = ?, type = ?, price_cents = ?, trade_terms = ?, pickup_area = ?
         WHERE id = ? AND seller_id = ?
@@ -162,5 +170,6 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
     }
   });
 
-  return reply(200, { listing: { id, ...listing } }) || true;
+  if (!updated.changes) return reply(404, { error: 'Listing not found.' }) || true;
+  return reply(200, listingResponse(db, id, user.id)) || true;
 }

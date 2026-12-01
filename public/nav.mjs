@@ -77,16 +77,22 @@ export function mountNav(active, header = document.querySelector('#site-header')
 
   const signOut = el('button', { type: 'button', className: 'btn btn-quiet sign-out' },
     icon('logout'), el('span', { textContent: 'Sign out' }));
+  const status = el('p', { hidden: true });
+  status.setAttribute('role', 'status');
   signOut.addEventListener('click', async () => {
     signOut.disabled = true;
     try {
-      await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    } finally {
+      const response = await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (!response.ok) throw new Error('Sign-out failed');
       location.assign('/');
+    } catch {
+      status.hidden = false;
+      status.textContent = 'Could not sign out. Try again.';
+      signOut.disabled = false;
     }
   });
 
   const nav = el('nav', { className: 'site-nav' }, list);
   nav.setAttribute('aria-label', 'Main');
-  header.replaceChildren(brand, nav, signOut);
+  header.replaceChildren(brand, nav, signOut, status);
 }

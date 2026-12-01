@@ -10,3 +10,6 @@ input { width: 100%; border: 1px solid #7c8794; }
 button { background: #162c43; color: white; border: 0; cursor: pointer; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 3px solid #ce5b16; outline-offset: 3px; }
+
+#preview-image { max-width: 100%; height: auto; }
+#ai-suggestion { white-space: pre-wrap; overflow-wrap: anywhere; }
