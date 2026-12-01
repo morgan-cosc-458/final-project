@@ -139,5 +139,17 @@ export function openDatabase(path) {
       throw error;
     }
   }
+  if (db.prepare('PRAGMA user_version').get().user_version === 4) {
+    db.exec(`
+      BEGIN IMMEDIATE;
+      ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT '' CHECK (length(bio) <= 300);
+      ALTER TABLE users ADD COLUMN avatar BLOB CHECK (length(avatar) BETWEEN 1 AND 1048576);
+      ALTER TABLE users ADD COLUMN avatar_mime TEXT CHECK (avatar_mime IN ('image/jpeg','image/png','image/webp'));
+      ALTER TABLE conversations ADD COLUMN buyer_read_id INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE conversations ADD COLUMN seller_read_id INTEGER NOT NULL DEFAULT 0;
+      PRAGMA user_version = 5;
+      COMMIT;
+    `);
+  }
   return db;
 }

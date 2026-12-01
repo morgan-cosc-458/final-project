@@ -117,3 +117,16 @@ Listing reads and successful creates and updates share a serializer with `id,tit
 Run `npm test` using Node.js 24. Tests use temporary SQLite, embedded PostgreSQL, and mock email and AI providers. The HTTP tests need to bind a loopback port. See the [integration handoff](docs/marketplace-completion.md) for verification and manual test steps.
 
 The feed displays up to 60 listings and messaging exposes the newest 100 conversations and 100 messages per thread without pagination. The AI request budget is in memory and resets on restart. AI output requires seller review. The upload validator checks image structure and dimensions, and the browser provides a fallback for images it cannot decode. Current photo uploads support a single still image.
+
+## Account and inbox
+
+Open **My account** to edit your display name, optional bio, and profile
+photo. Your verified email is read-only and visible only to you. Conversation
+participants can see each other's profile photo and bio inside their thread.
+
+Use **Messages** to search your conversations, spot unread replies, and
+return to an active listing. Opening a thread marks messages read as you
+reach the latest reply. On mobile, **Inbox** returns to the conversation list.
+
+The profile and unread-message migration applies on startup for configured
+Supabase projects and on open for local SQLite databases.

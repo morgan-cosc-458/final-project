@@ -2,23 +2,28 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { connectPostgres } from '../server/data-store.mjs';
+import { ensureProfileSchema } from '../server/profile-schema.mjs';
+import { connectPostgres, databaseUrlFromEnv } from '../server/data-store.mjs';
 
 const tables = {
-  users: ['id', 'email', 'verified_at', 'display_name'],
+  users: ['id', 'email', 'verified_at', 'display_name', 'bio', 'avatar', 'avatar_mime'],
   listings: ['id', 'seller_id', 'title', 'description', 'category', 'condition', 'term', 'type',
     'price_cents', 'trade_terms', 'pickup_area', 'photo', 'photo_mime', 'created_at'],
-  conversations: ['id', 'listing_id', 'listing_title', 'buyer_id', 'seller_id'],
+  conversations: ['id', 'listing_id', 'listing_title', 'buyer_id', 'seller_id', 'buyer_read_id', 'seller_read_id'],
   messages: ['id', 'conversation_id', 'sender_id', 'body', 'created_at']
 };
+
+const addedDefaults = { bio: '', avatar: null, avatar_mime: null, buyer_read_id: 0, seller_read_id: 0 };
 
 export function readSqliteSnapshot(path) {
   const source = new DatabaseSync(path, { readOnly: true });
   try {
     source.exec('BEGIN');
-    return Object.fromEntries(Object.entries(tables).map(([table, columns]) => [
-      table, source.prepare(`SELECT ${columns.join(', ')} FROM ${table} ORDER BY id`).all()
-    ]));
+    return Object.fromEntries(Object.entries(tables).map(([table, columns]) => {
+      const available = new Set(source.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name));
+      const selected = columns.filter(column => available.has(column));
+      return [table, source.prepare(`SELECT ${selected.join(', ')} FROM ${table} ORDER BY id`).all()];
+    }));
   } finally {
     source.close();
   }
@@ -30,6 +35,7 @@ export async function applySchema(store) {
     await client.query("SELECT pg_advisory_xact_lock(841763)");
     await client.query(schema);
   });
+  await ensureProfileSchema(store);
 }
 
 export async function importSnapshot(store, snapshot) {
@@ -47,7 +53,10 @@ export async function importSnapshot(store, snapshot) {
       const rows = snapshot[table];
       const placeholders = columns.map(() => '?').join(', ');
       for (const row of rows) {
-        const values = columns.map(column => column === 'photo' ? Buffer.from(row[column]) : row[column]);
+        const values = columns.map(column => {
+          const value = row[column] ?? addedDefaults[column] ?? null;
+          return value !== null && ['photo', 'avatar'].includes(column) ? Buffer.from(value) : value;
+        });
         await tx.run(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`, ...values);
       }
       if (rows.length) {
@@ -72,7 +81,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     let store;
     try {
       const snapshot = readSqliteSnapshot(file);
-      store = connectPostgres(url);
+      store = connectPostgres(databaseUrlFromEnv(process.env));
       await applySchema(store);
       console.log('Verified import counts:', await importSnapshot(store, snapshot));
     } catch (error) {

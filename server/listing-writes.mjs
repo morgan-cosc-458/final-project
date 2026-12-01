@@ -60,7 +60,7 @@ function validateListing(body) {
   return { title, description, category, condition, term, type, priceCents, tradeTerms, pickupArea };
 }
 
-function validatePhoto(photo) {
+export function validatePhoto(photo) {
   if (!photo || typeof photo !== 'object' || Array.isArray(photo)) {
     throw invalid('Choose a listing photo.');
   }

@@ -10,7 +10,7 @@ test('PostgreSQL imports marketplace data and serves the same protected CRUD and
   const pg = new PGlite();
   const store = postgresStore({
     connect: async () => ({
-      query: (sql, values) => sql.startsWith('CREATE SCHEMA') ? pg.exec(sql) : pg.query(sql, values),
+      query: (sql, values) => /^(CREATE SCHEMA|ALTER TABLE)/.test(sql) ? pg.exec(sql) : pg.query(sql, values),
       release() {}
     })
   });
@@ -83,7 +83,22 @@ test('PostgreSQL imports marketplace data and serves the same protected CRUD and
   assert.equal((await (await api(thread, { cookie: seller })).json()).messages[0].body, 'Is this available?');
   const reply = await api(thread + '/messages', { method: 'POST', cookie: seller, data: { body: 'Yes.' } });
   assert.equal(reply.status, 201);
-  assert.equal((await (await api(thread, { cookie: buyer })).json()).messages.at(-1).body, 'Yes.');
+  const buyerThread = await (await api(thread, { cookie: buyer })).json();
+  assert.equal(buyerThread.conversation.listingTitle, 'Demo lamp');
+  assert.equal(buyerThread.conversation.participantName, 'Demo Seller');
+  assert.deepEqual(buyerThread.messages.map(row => row.sentByMe), [true, false]);
+  assert.equal(typeof buyerThread.messages.at(-1).createdAt, 'number');
+  assert.equal(buyerThread.messages.at(-1).body, 'Yes.');
+  assert.equal((await (await api('/api/conversations', { cookie: buyer })).json()).conversations[0].unread, true);
+  assert.equal((await api(thread + '/read', { cookie: buyer, method: 'POST',
+    data: { messageId: buyerThread.messages.at(-1).id } })).status, 200);
+  const updatedAccount = await api('/api/account', {
+    cookie: seller, method: 'PATCH', data: { name: 'New seller name', bio: 'Collects textbooks.',
+      photo: { mime: 'image/png', base64: image.toString('base64') } }
+  });
+  assert.equal(updatedAccount.status, 200);
+  assert.equal((await (await api(thread, { cookie: buyer })).json()).conversation.participantName, 'New seller name');
+  assert.deepEqual(Buffer.from(await (await api(thread + '/avatar', { cookie: buyer })).arrayBuffer()), image);
 });
 
 test('malformed configuration reports a safe error without the secret URL', () => {

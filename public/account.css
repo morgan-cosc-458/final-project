@@ -1,0 +1,15 @@
+.account-page { max-width: 49rem; }
+.account-page .hero { margin-bottom: 1.25rem; }
+.account-panel { display: grid; gap: 1.25rem; }
+.account-panel > button { justify-self: start; }
+.profile-photo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: center; }
+.profile-photo .avatar { width: 5rem; height: 5rem; font-size: 1.5rem; }
+.profile-photo button { justify-self: start; }
+.profile-hint { color: var(--muted); font-size: .875rem; }
+#bio-count { float: inline-end; margin-inline-start: .5rem; }
+#account-status { margin-bottom: .65rem; color: var(--muted); }
+#account-status[data-error] { color: var(--danger); }
+#account-status:empty { display: none; }
+@media (max-width: 480px) {
+  .profile-photo { grid-template-columns: 1fr; }
+}

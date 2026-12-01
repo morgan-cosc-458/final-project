@@ -11,25 +11,43 @@
 <body>
 <div class="app-shell">
   <header class="site-header" id="site-header"></header>
-  <main class="page">
+  <main class="page messages-page">
     <section class="hero messages-heading">
       <h1>Messages</h1>
       <p class="lede">Talk with buyers and sellers about listings and pickup.</p>
     </section>
     <p id="message-status" role="status"></p>
-    <div class="inbox">
-      <aside class="panel thread-list">
-        <h2>Conversations</h2>
-        <div id="threads">Loading conversations…</div>
+    <div class="inbox panel" id="inbox">
+      <aside class="thread-list" aria-labelledby="inbox-title">
+        <header class="inbox-head">
+          <h2 id="inbox-title">Inbox</h2>
+          <label class="visually-hidden" for="thread-search">Search conversations</label>
+          <input class="input" type="search" id="thread-search" placeholder="Search conversations">
+        </header>
+        <nav id="threads" aria-label="Conversations">Loading conversations…</nav>
       </aside>
-      <section class="panel thread-panel" aria-labelledby="thread-title">
-        <h2 id="thread-title">Select a conversation</h2>
-        <p id="thread-person"></p>
-        <ol id="messages" aria-label="Messages"></ol>
+      <section class="thread-panel" aria-labelledby="thread-title">
+        <header class="thread-head">
+          <a class="inbox-back" href="/messages.html">← Inbox</a>
+          <div id="thread-avatar"></div>
+          <div class="thread-heading">
+            <h2 id="thread-title">Select a conversation</h2>
+            <p id="thread-person"></p>
+            <details id="thread-profile" hidden>
+              <summary>About this member</summary>
+              <p id="thread-bio"></p>
+            </details>
+          </div>
+          <a id="thread-listing" class="btn btn-quiet" hidden>View listing</a>
+        </header>
+        <div class="timeline">
+          <ol id="messages" aria-label="Messages"></ol>
+          <button id="jump-latest" class="btn btn-quiet" type="button" hidden>Jump to latest ↓</button>
+        </div>
         <form id="compose" hidden>
           <label class="visually-hidden" for="body">Your message</label>
           <textarea id="body" class="textarea" maxlength="1000" rows="2" placeholder="Write a message" required></textarea>
-          <button class="btn btn-primary">Send</button>
+          <button class="btn btn-primary" type="submit">Send</button>
         </form>
       </section>
     </div>

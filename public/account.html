@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My account | Bear Marketplace</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/account.css">
+  <script type="module" src="/account.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <header class="site-header" id="site-header"></header>
+  <main class="page account-page">
+    <section class="hero" aria-labelledby="account-title">
+      <h1 id="account-title">My account</h1>
+      <p class="lede">Manage how you appear in listings and conversations.</p>
+    </section>
+    <p id="account-status" role="status">Loading your profile…</p>
+    <form id="profile-form" class="panel account-panel" hidden>
+      <div class="profile-photo">
+        <div id="profile-avatar"></div>
+        <div class="field">
+          <label for="profile-photo">Profile photo</label>
+          <input id="profile-photo" class="input" type="file" accept="image/jpeg,image/png,image/webp">
+          <p class="profile-hint">JPEG, PNG, or WebP up to 1 MB.</p>
+          <button id="remove-photo" class="btn btn-quiet" type="button" hidden>Remove photo</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="profile-name">Display name</label>
+        <input id="profile-name" class="input" maxlength="60" autocomplete="nickname" required>
+      </div>
+      <div class="field">
+        <label for="profile-bio">Bio <span class="profile-hint">(optional)</span></label>
+        <textarea id="profile-bio" class="textarea" maxlength="300" aria-describedby="bio-hint"></textarea>
+        <p class="profile-hint" id="bio-hint">Visible to people you message. <span id="bio-count">0 / 300</span></p>
+      </div>
+      <div class="field">
+        <label for="profile-email">Verified Morgan email</label>
+        <input id="profile-email" class="input" type="email" readonly>
+        <p class="profile-hint">Visible only to you.</p>
+      </div>
+      <button class="btn btn-primary" type="submit">Save profile</button>
+    </form>
+  </main>
+</div>
+</body>
+</html>

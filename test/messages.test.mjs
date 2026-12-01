@@ -30,7 +30,25 @@ test('only the verified buyer and seller can read and reply to a listing convers
   const seller = await signIn('seller');
   const buyer = await signIn('buyer');
   const other = await signIn('other');
-  const owner = db.prepare("UPDATE users SET display_name='Maya Brooks' WHERE email='seller@morgan.edu' RETURNING id").get();
+  const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7NUAAAAASUVORK5CYII=', 'base64');
+  const accountUrl = base + '/api/account';
+  const updateProfile = (cookie, data) => fetch(accountUrl, {
+    method: 'PATCH', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  });
+  assert.equal((await fetch(accountUrl)).status, 401);
+  assert.equal((await updateProfile(seller, { name: '', bio: '' })).status, 400);
+  const saved = await updateProfile(seller, {
+    name: 'Maya Brooks', bio: 'Books and dorm gear.', email: 'ignored@morgan.edu',
+    photo: { mime: 'image/png', base64: photo.toString('base64') }
+  });
+  assert.deepEqual((await saved.json()).profile, {
+    name: 'Maya Brooks', bio: 'Books and dorm gear.', email: 'seller@morgan.edu', photoUrl: '/api/account/avatar'
+  });
+  assert.equal((await fetch(accountUrl + '/avatar')).status, 401);
+  const avatar = await fetch(accountUrl + '/avatar', { headers: { cookie: seller } });
+  assert.deepEqual(Buffer.from(await avatar.arrayBuffer()), photo);
+  assert.equal((await fetch(accountUrl + '/avatar', { headers: { cookie: other } })).status, 404);
+  const owner = db.prepare("SELECT id FROM users WHERE email='seller@morgan.edu'").get();
   db.prepare(`
     INSERT INTO listings (seller_id, title, description, category, condition, term, type, photo, photo_mime)
     VALUES (?, 'Desk lamp', 'White lamp', 'dorm-furniture', 'good', 'fall', 'free', ?, 'image/jpeg')
@@ -54,10 +72,22 @@ test('only the verified buyer and seller can read and reply to a listing convers
   assert.equal((await send(path + '/messages', { body: 'Yes, it is.' }, seller)).status, 201);
   const thread = await (await read(path, buyer)).json();
   assert.equal(thread.conversation.participantName, 'Maya Brooks');
+  assert.equal(thread.conversation.participantBio, 'Books and dorm gear.');
+  assert.equal((await read(path + '/avatar', other)).status, 404);
+  assert.deepEqual(Buffer.from(await (await read(path + '/avatar', buyer)).arrayBuffer()), photo);
   assert.deepEqual(thread.messages.map(({ body, sentByMe }) => [body, sentByMe]),
     [['Is it available?', true], ['Yes, it is.', false]]);
   const inbox = await (await read('/api/conversations', seller)).json();
   assert.equal(inbox.conversations[0].preview, 'Yes, it is.');
+  assert.equal(inbox.conversations[0].unread, true);
+  const lastId = thread.messages.at(-1).id;
+  assert.equal((await send(path + '/read', { messageId: lastId }, other)).status, 404);
+  assert.equal((await send(path + '/read', { messageId: lastId + 10 }, seller)).status, 404);
+  assert.equal((await send(path + '/read', { messageId: lastId }, seller)).status, 200);
+  assert.equal((await (await read('/api/conversations', seller)).json()).conversations[0].unread, false);
+  assert.equal((await (await read('/api/conversations', buyer)).json()).conversations[0].unread, true);
+  assert.equal((await updateProfile(seller, { name: 'Maya Brooks', bio: '', photo: null })).status, 200);
+  assert.equal((await read(path + '/avatar', buyer)).status, 404);
   assert.deepEqual(await (await read('/api/conversations', other)).json(), { conversations: [] });
 
   db.exec('DELETE FROM listings WHERE id=1');

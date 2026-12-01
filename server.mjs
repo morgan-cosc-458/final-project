@@ -11,9 +11,15 @@ import { handleListingWrites } from './server/listing-writes.mjs';
 import { listingReads } from './server/listing-reads.mjs';
 
 import { createAiFeature } from './server/ai.mjs';
+import { account } from './server/account.mjs';
+import { ensureProfileSchema } from './server/profile-schema.mjs';
 import { messaging } from './server/messages.mjs';
 
 const assets = new Map([
+  ['/account.html', ['account.html', 'text/html']],
+  ['/account.js', ['account.js', 'text/javascript']],
+  ['/account.css', ['account.css', 'text/css']],
+  ['/avatar.mjs', ['avatar.mjs', 'text/javascript']],
   ['/item.html', ['item.html', 'text/html']],
   ['/item.js', ['item.js', 'text/javascript']],
   ['/messages.html', ['messages.html', 'text/html']],
@@ -58,7 +64,7 @@ async function json(req, limit = 1_500_000) {
   }
 }
 
-export function createApp({ db, secret, sendCode, secure = false, now, ai = {}, features = [listingReads, handleListingWrites, messaging, createAiFeature(ai)] }) {
+export function createApp({ db, secret, sendCode, secure = false, now, ai = {}, features = [listingReads, handleListingWrites, messaging, account, createAiFeature(ai)] }) {
   db = asDataStore(db);
   const auth = createAuth({ db, secret, sendCode, secure, now });
   return createServer(async (req, res) => {
@@ -114,7 +120,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   try {
     const url = databaseUrlFromEnv(env);
     db = url ? connectPostgres(url) : openDatabase(env.DB_PATH || 'data/bear.sqlite');
-    if (url) await db.get('SELECT id FROM users LIMIT 1');
+    if (url) {
+      await db.get('SELECT id FROM users LIMIT 1');
+      await ensureProfileSchema(db);
+    }
   } catch (error) {
     await db?.close();
     if (error.code === 'DATABASE_URL_INVALID') throw error;

@@ -66,16 +66,24 @@ test('upgrading version 3 preserves listing IDs, photos, accounts, sessions, and
   legacy.exec("INSERT INTO messages VALUES (7,4,2,'Is this available?',10), (8,5,1,'Thanks!',11)");
   legacy.exec('DELETE FROM listings WHERE id = 45');
   const records = ['listings', 'users', 'sessions', 'conversations', 'messages'];
-  const snapshot = db => records.map(table => db.prepare('SELECT * FROM ' + table + ' ORDER BY 1').all());
+  const snapshot = db => records.map(table => {
+    const columns = {
+      users: 'id,email,verified_at,display_name',
+      conversations: 'id,listing_id,listing_title,buyer_id,seller_id'
+    };
+    return db.prepare('SELECT ' + (columns[table] || '*') + ' FROM ' + table + ' ORDER BY 1').all();
+  });
   const before = snapshot(legacy);
   legacy.close();
 
   let db = openDatabase(path);
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5);
     assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(snapshot(db), before);
+    assert.equal(db.prepare('SELECT bio FROM users WHERE id = 1').get().bio, '');
+    assert.equal(db.prepare('SELECT seller_read_id FROM conversations WHERE id = 4').get().seller_read_id, 0);
     db.exec('DELETE FROM listings WHERE id = 44');
     const added = db.prepare(
       "INSERT INTO listings(seller_id,title,description,category,condition,term,type,photo,photo_mime) " +
@@ -99,11 +107,11 @@ test('upgrading version 3 preserves listing IDs, photos, accounts, sessions, and
   }
 });
 
-test('fresh databases use version 4 and never recycle the last allocated listing ID', t => {
+test('fresh databases use version 5 and never recycle the last allocated listing ID', t => {
   const db = openDatabase(':memory:');
   t.after(() => db.close());
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
-  db.exec("INSERT INTO users VALUES (1,'fresh@morgan.edu',10,NULL)");
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5);
+  db.exec("INSERT INTO users(id,email,verified_at) VALUES (1,'fresh@morgan.edu',10)");
   const insert = db.prepare(
     "INSERT INTO listings(seller_id,title,description,category,condition,term,type,photo,photo_mime) " +
     "VALUES (1,'Item','Description','other','good','fall','free',?,'image/jpeg')"
