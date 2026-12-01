@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { openDatabase } from './server/db.mjs';
 import { createAuth } from './server/auth.mjs';
 import { makeEmailSender } from './server/email.mjs';
-import { handleListingWrites } from './server/listing-writes.mjs';
+import { handleListingWrites } from './server/server/listing-writes.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
