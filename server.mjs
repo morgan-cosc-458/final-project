@@ -107,8 +107,19 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   if (secure && (!env.AUTH_SECRET || env.AUTH_SECRET.length < 32)) {
     throw new Error('Set AUTH_SECRET to a random secret of at least 32 characters in production.');
   }
-  const db = env.DATABASE_URL ? connectPostgres(env.DATABASE_URL) : openDatabase(env.DB_PATH || 'data/bear.sqlite');
-  if (env.DATABASE_URL) await db.get('SELECT id FROM users LIMIT 1');
+  if (env.RENDER === 'true' && !env.DATABASE_URL?.trim()) {
+    throw new Error('Set DATABASE_URL to the Supabase Session pooler URL in Render.');
+  }
+  let db;
+  try {
+    db = env.DATABASE_URL ? connectPostgres(env.DATABASE_URL) : openDatabase(env.DB_PATH || 'data/bear.sqlite');
+    if (env.DATABASE_URL) await db.get('SELECT id FROM users LIMIT 1');
+  } catch (error) {
+    await db?.close();
+    if (error.code === 'DATABASE_URL_INVALID') throw error;
+    const code = /^[A-Z0-9_]+$/.test(error.code ?? '') ? error.code : 'UNKNOWN';
+    throw new Error(`Database startup check failed (${code}). Check the host's database settings.`);
+  }
   const host = env.HOST || '127.0.0.1';
   const port = Number(env.PORT || 3000);
   createApp({ db, secret: env.AUTH_SECRET || randomBytes(32), sendCode: makeEmailSender(env), secure, ai: { env } })

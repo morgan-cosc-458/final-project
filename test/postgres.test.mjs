@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp } from '../server.mjs';
-import { postgresStore } from '../server/data-store.mjs';
+import { connectPostgres, postgresStore } from '../server/data-store.mjs';
 import { applySchema, importSnapshot } from '../database/import-sqlite.mjs';
 
 test('PostgreSQL imports marketplace data and serves the same protected CRUD and messaging', async t => {
@@ -84,4 +84,14 @@ test('PostgreSQL imports marketplace data and serves the same protected CRUD and
   const reply = await api(thread + '/messages', { method: 'POST', cookie: seller, data: { body: 'Yes.' } });
   assert.equal(reply.status, 201);
   assert.equal((await (await api(thread, { cookie: buyer })).json()).messages.at(-1).body, 'Yes.');
+});
+
+test('malformed configuration reports a safe error without the secret URL', () => {
+  const bad = 'postgresql://postgres:[sample-secret#x]@example.test:5432/postgres';
+  assert.throws(() => connectPostgres(bad), error => {
+    assert.equal(error.code, 'DATABASE_URL_INVALID');
+    assert.equal(error.input, undefined);
+    assert.doesNotMatch(error.stack, /sample-secret/);
+    return true;
+  });
 });

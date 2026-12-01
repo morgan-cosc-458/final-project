@@ -39,7 +39,19 @@ export function postgresStore(pool) {
 }
 
 export function connectPostgres(url) {
-  const connection = new URL(url);
+  let connection;
+  try {
+    connection = new URL(url);
+    const password = decodeURIComponent(connection.password);
+    if (!['postgres:', 'postgresql:'].includes(connection.protocol) || !connection.hostname ||
+        !connection.username || !password || connection.hash || /^\[.*\]$/.test(password)) {
+      throw new Error('Invalid PostgreSQL connection settings');
+    }
+  } catch {
+    throw Object.assign(new Error(
+      'DATABASE_URL must be a PostgreSQL connection string with a percent-encoded password and no template brackets.'
+    ), { code: 'DATABASE_URL_INVALID' });
+  }
   for (const option of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
     connection.searchParams.delete(option);
   }
