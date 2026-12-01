@@ -98,6 +98,7 @@ function readPhoto(file) {
     };
 
     reader.onerror = () => reject(new Error('Could not read the photo.'));
+
     reader.readAsDataURL(file);
   });
 }
@@ -107,10 +108,13 @@ function resetForm() {
   listingId.value = '';
   selectedPhoto = null;
   photoInput.required = true;
+
   previewImage.hidden = true;
   previewImage.removeAttribute('src');
+
   saveButton.textContent = 'Create Listing';
   cancelButton.hidden = true;
+
   updateTypeFields();
 }
 
@@ -125,22 +129,13 @@ function renderListings(listings) {
 
     return `
       <article class="seller-listing">
-        <img
-          src="${photo}"
-          alt="${escapeHTML(listing.title)}"
-          width="160"
-          loading="lazy"
-        >
+        <img src="${photo}" alt="${escapeHTML(listing.title)}" width="160" loading="lazy">
         <h4>${escapeHTML(listing.title)}</h4>
         <p>${escapeHTML(listing.description)}</p>
         <p>Type: ${escapeHTML(listing.type)}</p>
         <p>Category: ${escapeHTML(listing.category)}</p>
-        ${listing.type === 'sale'
-          ? `<p>Price: $${(listing.priceCents / 100).toFixed(2)}</p>`
-          : ''}
-        ${listing.type === 'trade'
-          ? `<p>Trade: ${escapeHTML(listing.tradeTerms)}</p>`
-          : ''}
+        ${listing.type === 'sale' ? `<p>Price: $${(listing.priceCents / 100).toFixed(2)}</p>` : ''}
+        ${listing.type === 'trade' ? `<p>Trade: ${escapeHTML(listing.tradeTerms)}</p>` : ''}
         <button type="button" data-edit="${listing.id}">Edit</button>
         <button type="button" data-delete="${listing.id}">Delete</button>
       </article>
@@ -170,8 +165,11 @@ async function editListing(id) {
     form.elements.category.value = listing.category;
     form.elements.condition.value = listing.condition;
     form.elements.term.value = listing.term;
+
     typeSelect.value = listing.type;
-    form.elements['pickup-area'].value = listing.pickupArea || '';
+
+    // Corrected pickup location field reference
+    form.elements.pickupArea.value = listing.pickupArea || '';
 
     priceInput.value = listing.priceCents
       ? (listing.priceCents / 100).toFixed(2)
@@ -191,7 +189,10 @@ async function editListing(id) {
     saveButton.textContent = 'Save Changes';
     cancelButton.hidden = false;
 
-    showMessage('Editing your listing. Choose a new photo only if you want to replace the current one.');
+    showMessage(
+      'Editing your listing. Choose a new photo only if you want to replace the current one.'
+    );
+
     form.scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
     showMessage(error.message, true);
@@ -199,10 +200,13 @@ async function editListing(id) {
 }
 
 async function deleteListing(id) {
-  if (!confirm('Are you sure you want to delete this listing?')) return;
+  if (!confirm('Are you sure you want to delete this listing?')) {
+    return;
+  }
 
   try {
     await api(`/api/listings/${id}`, { method: 'DELETE' });
+
     showMessage('Listing deleted.');
     await loadListings();
   } catch (error) {
@@ -214,8 +218,13 @@ listingsContainer.addEventListener('click', event => {
   const editButton = event.target.closest('[data-edit]');
   const deleteButton = event.target.closest('[data-delete]');
 
-  if (editButton) editListing(editButton.dataset.edit);
-  if (deleteButton) deleteListing(deleteButton.dataset.delete);
+  if (editButton) {
+    editListing(editButton.dataset.edit);
+  }
+
+  if (deleteButton) {
+    deleteListing(deleteButton.dataset.delete);
+  }
 });
 
 cancelButton.addEventListener('click', () => {
@@ -238,6 +247,7 @@ form.addEventListener('submit', async event => {
 
   try {
     const type = typeSelect.value;
+
     const priceCents = type === 'sale'
       ? Math.round(Number(priceInput.value) * 100)
       : null;
@@ -251,7 +261,7 @@ form.addEventListener('submit', async event => {
       type,
       priceCents,
       tradeTerms: type === 'trade' ? tradeInput.value : null,
-      pickupArea: form.elements['pickup-area'].value || null
+      pickupArea: form.elements.pickupArea.value || null
     };
 
     if (selectedPhoto) {
@@ -268,13 +278,16 @@ form.addEventListener('submit', async event => {
     });
 
     showMessage(isEditing ? 'Listing updated!' : 'Listing created!');
+
     resetForm();
     await loadListings();
   } catch (error) {
     showMessage(error.message, true);
   } finally {
     saveButton.disabled = false;
-    saveButton.textContent = listingId.value ? 'Save Changes' : 'Create Listing';
+    saveButton.textContent = listingId.value
+      ? 'Save Changes'
+      : 'Create Listing';
   }
 });
 
@@ -283,7 +296,11 @@ async function startDashboard() {
     const session = await api('/api/session');
 
     if (!session.verified) {
-      showMessage('Please sign in with your Morgan email to manage listings.', true);
+      showMessage(
+        'Please sign in with your Morgan email to manage listings.',
+        true
+      );
+
       listingsContainer.textContent = 'Sign in to view your listings.';
       form.hidden = true;
       return;
@@ -297,3 +314,4 @@ async function startDashboard() {
 }
 
 startDashboard();
+
