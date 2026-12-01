@@ -82,7 +82,7 @@ test('feed returns public fields only, newest first with a stable tie-break', as
   // Same created_at (400) falls back to id DESC, so the hoodie (inserted last) comes first.
   assert.deepEqual(titles(body), ['Hoodie 100% cotton', 'Box fan', 'Chemistry textbook', 'Desk lamp', 'Calculus textbook']);
   const listing = body.listings.find((l) => l.title === 'Desk lamp');
-  assert.deepEqual(Object.keys(listing).sort(), ['category', 'condition', 'createdAt', 'description', 'id', 'photoUrl',
+  assert.deepEqual(Object.keys(listing).sort(), ['category', 'condition', 'createdAt', 'description', 'id', 'isOwner', 'photoUrl',
     'pickupArea', 'priceCents', 'sellerName', 'term', 'title', 'tradeTerms', 'type'].sort());
   assert.equal(listing.photoUrl, `/api/listings/${listing.id}/photo`);
   assert.equal(listing.pickupArea, 'legacy-hall');

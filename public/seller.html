@@ -21,7 +21,7 @@
       <section class="panel seller-panel" aria-labelledby="create-heading">
         <h3 id="create-heading">Create a Listing</h3>
 
-        <form id="listing-form">
+        <form id="listing-form" hidden>
           <input type="hidden" id="listing-id">
 
           <label for="title">Item title</label>
@@ -100,6 +100,19 @@
             <p>Photo preview will appear here.</p>
             <img id="preview-image" alt="Listing photo preview" hidden>
           </div>
+
+          <section aria-labelledby="ai-heading">
+            <h4 id="ai-heading">AI Listing Assistant</h4>
+            <p>Suggestions use your title, description excerpt, category, and condition. Keep personal information out of listing drafts.</p>
+            <button class="btn btn-primary" id="generate-ai" type="button">Generate AI Suggestions</button>
+            <p id="ai-status" role="status"></p>
+            <div id="ai-preview" hidden>
+              <p id="ai-suggestion"></p>
+              <ul id="ai-recommendations"></ul>
+              <button class="btn btn-primary" id="apply-ai" type="button">Apply Suggestions</button>
+              <button class="btn btn-quiet" id="discard-ai" type="button">Discard</button>
+            </div>
+          </section>
 
           <button class="btn btn-primary" id="save-listing" type="submit">Create Listing</button>
           <button class="btn btn-quiet" id="cancel-edit" type="button" hidden>Cancel Edit</button>

@@ -17,7 +17,7 @@ test('PostgreSQL imports marketplace data and serves the same protected CRUD and
   t.after(() => pg.close());
   await applySchema(store);
   await applySchema(store);
-  const image = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7NUAAAAASUVORK5CYII=', 'base64');
   const snapshot = {
     users: [
       { id: 8, email: 'buyer@morgan.edu', verified_at: 1, display_name: 'Demo Buyer' },

@@ -1,4 +1,6 @@
 import { categories, conditions, terms, listingTypes, pickupAreas } from '../public/catalog.mjs';
+import { matchesImageFormat } from './image-format.mjs';
+import { listingColumns, serializeListing } from './listing-reads.mjs';
 
 const MAX_PHOTO_BYTES = 1024 * 1024;
 const allowedPhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -79,6 +81,7 @@ function validatePhoto(photo) {
     throw invalid('Photo must be no larger than 1 MB.');
   }
 
+  if (!matchesImageFormat(bytes, photo.mime)) throw invalid('Choose a valid JPEG, PNG, or WebP photo up to 16 megapixels.');
   return { bytes, mime: photo.mime };
 }
 
@@ -95,14 +98,14 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
       INSERT INTO listings (
         seller_id, title, description, category, condition, term, type,
         price_cents, trade_terms, pickup_area, photo, photo_mime
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${listingColumns}
     `,
       user.id, listing.title, listing.description, listing.category,
       listing.condition, listing.term, listing.type, listing.priceCents,
       listing.tradeTerms, listing.pickupArea, photo.bytes, photo.mime
     );
 
-    return reply(201, { listing: { id: result.id, ...listing } }) || true;
+    return reply(201, { listing: serializeListing(result, user.id) }) || true;
   }
 
   if (!match || !['PATCH', 'DELETE'].includes(req.method)) return false;
@@ -122,15 +125,14 @@ export async function handleListingWrites({ req, url, db, user, json, reply }) {
   const body = await json();
   const listing = validateListing(body);
   const photo = body.photo === undefined ? null : validatePhoto(body.photo);
-  const updated = await db.run(`
+  const updated = await db.get(`
     UPDATE listings SET title = ?, description = ?, category = ?, condition = ?,
       term = ?, type = ?, price_cents = ?, trade_terms = ?, pickup_area = ?
       ${photo ? ', photo = ?, photo_mime = ?' : ''}
-    WHERE id = ? AND seller_id = ?
+    WHERE id = ? AND seller_id = ? RETURNING ${listingColumns}
   `, listing.title, listing.description, listing.category, listing.condition, listing.term,
   listing.type, listing.priceCents, listing.tradeTerms, listing.pickupArea,
   ...(photo ? [photo.bytes, photo.mime] : []), id, user.id);
-  if (!updated.changes) return reply(404, { error: 'Listing not found.' }) || true;
-
-  return reply(200, { listing: { id, ...listing } }) || true;
+  if (!updated) return reply(404, { error: 'Listing not found.' }) || true;
+  return reply(200, { listing: serializeListing(updated, user.id) }) || true;
 }

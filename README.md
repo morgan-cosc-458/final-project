@@ -1,6 +1,6 @@
 # Bear Marketplace
 
-COSC 458 marketplace for verified Morgan State email users. The foundation uses Node.js 24, SQLite, and plain HTML, CSS, and JavaScript.
+COSC 458 marketplace for verified Morgan State email users. The application uses Node.js 24, PostgreSQL or SQLite, HTML, CSS, and JavaScript.
 
 ## Run locally
 
@@ -9,46 +9,43 @@ Requires Node.js 24 and pnpm.
 ```sh
 pnpm install --frozen-lockfile
 cp .env.example .env
+node --env-file=.env server/seed.mjs
 node --env-file=.env server.mjs
 ```
 
-Open http://127.0.0.1:3000. Enter a synthetic @morgan.edu test address and read the local code from the terminal. This local mode binds to loopback and is disabled in production. The server applies the versioned SQLite schema at startup. Run checks with `node --test` or `npm test`.
+The optional seed loads 25 fictional listings and bundled demo photos into the configured development database. Use a fresh local database for repeatable demos. Seeding is disabled in production. Open http://127.0.0.1:3000 and request a code for a synthetic `@morgan.edu` address. With `LOCAL_EMAIL_CODES=1` on loopback in development, read the code from the server terminal and enter it on the sign-in page. Never use terminal code delivery on a shared or hosted instance.
 
-## Hosted configuration
+## Use the marketplace
 
-Use a Node host. If you deploy with SQLite, mount persistent storage. Set `NODE_ENV=production`, `HOST=0.0.0.0`, `DB_PATH` on a mounted volume for SQLite or `DATABASE_URL` for Supabase, and `AUTH_SECRET` to a securely generated random secret at least 32 characters long. Serve the app over HTTPS. Provide `RESEND_API_KEY` and a verified sender in `EMAIL_FROM` for the real email flow. Keep secrets in host configuration. Run `node server.mjs`.
+1. **Browse** shows the newest listings. Enter keywords and combine category, semester, and listing type filters. **Free & Donate** stays scoped to free listings. **My listings** shows items owned by your account.
+2. Open a listing title to view its photo, description, price or trade terms, condition, category, semester, pickup area, seller display name, and posting date. **Message seller** starts or reopens a private conversation. Messages are visible only to the buyer and seller.
+3. Open **Sell an item** to create a sale, trade, or free listing. Sale requires a price and trade requires trade terms. Add one JPEG, PNG, or WebP photo up to 1 MiB and 16 megapixels. **Donate an item** opens this form with Free selected.
+4. Use **Edit listing** from your own item or open the seller dashboard. Saving an edit retains the photo unless you choose a replacement. Delete from the dashboard. Existing conversation messages remain accessible after the listing is deleted.
+5. Use **Messages** to reopen threads and reply. The inbox refreshes every five seconds while visible.
 
-## Integration contract
+## AI Listing Assistant
 
-- `GET /api/session` reports `{verified}`.
-- `POST /api/auth/request-code` accepts `{email}`.
-- `POST /api/auth/verify-code` accepts `{email,code}` and establishes a cookie session.
-- `POST /api/auth/logout` revokes the session and clears the cookie.
-- Feature modules register handlers in `createApp({ features })`. The server calls them only for a verified API request and passes `{req,res,url,db,user,json,reply}`. Return true after handling a route and false otherwise. `json()` reads the body. `reply(status, body)` sends JSON. Protected photos should send bytes with `Cache-Control: private, no-store`. Extend the explicit asset map with your HTML, JavaScript, and CSS paths.
-- Person 2 owns `POST /api/listings` and `PATCH/DELETE /api/listings/:id`. Person 3 owns `GET /api/listings` with `q`, `category`, `term`, `type`, and `mine=1` filters. Person 5 owns `GET /api/listings/:id` and its `/photo` and `/contact` subroutes. Person 4 owns `POST /api/ai/suggest`.
-- Serialize listings with `id,title,description,category,condition,term,type,priceCents,tradeTerms,pickupArea,photoUrl,createdAt`. Photo writes use `{mime,base64}` with at most 1 MiB of decoded image data. Omitting photo on edit retains it.
-- Type values are `sale,trade,free`. Term values are `fall,spring,summer`. Categories are `textbooks,electronics,dorm-furniture,supplies,clothing,other`. Conditions are `new,like-new,good,fair`. Pickup IDs use kebab-case of the agreed housing labels.
+For a local demo, add `AI_MOCK=1` to `.env` and restart. For provider-backed suggestions, configure `OPENAI_API_KEY` and `OPENAI_MODEL` with a Chat Completions model that supports strict JSON Schema output. Store the key in server configuration. Production ignores mock mode.
 
-Email sign-in limits are five guesses per code, one resend per address per minute, and thirty send attempts per ten-minute window across the demo. The shared catalog for frontend and backend modules is `public/catalog.mjs`. Person 3 owns visual styling for the integrated site.
+Enter a draft title and item notes, and optionally select a category and condition. Choose **Generate AI Suggestions**, review the preview and recommendations, then choose **Apply Suggestions** or **Discard**. Applying modifies the draft fields only. Review the facts before saving. Manual listing creation remains available when AI is disabled or unavailable.
 
-## Integrated features
+Provider requests include only title, up to 1,500 characters of notes, category, and condition. Common email and phone-like patterns are redacted. Keep personal information out of notes because pattern matching cannot detect every form of personal information.
 
-The marketplace feed is at `/marketplace.html` and the seller dashboard
-is at `/seller.html`. The server registers the listing write and read
-routes, including authenticated listing and photo reads. The buyer item
-page, seller contact flow, and AI integration are separate workstreams.
+## Configuration and deployment
 
-## Demo listings and messages
+| Variable | Purpose |
+| --- | --- |
+| `HOST`, `PORT` | Listen address and port. Defaults to loopback and port 3000. |
+| `DATABASE_URL` | Server-only Supabase PostgreSQL URL. |
+| `DB_PATH` | SQLite database path. Defaults to `data/bear.sqlite`. |
+| `NODE_ENV` | Set to `production` for secure session cookies and to disable development email codes, mock AI, and seeding. |
+| `LOCAL_EMAIL_CODES` | Enables console delivery on loopback in development when set to `1`. |
+| `AUTH_SECRET` | Server auth secret. Production requires at least 32 characters. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Resend credentials and verified sender for real email delivery. |
+| `AI_MOCK` | Optional deterministic local suggestions when set to `1`. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional live AI configuration. |
 
-Run `node --env-file=.env server/seed.mjs` to load 25 fictional listings,
-with fictional seller names and bundled AI-generated product photos.
-The seed runs only in development and updates its sample data when rerun.
-
-From a listing, choose **Message seller** to open a private conversation.
-Use **Messages** in the navigation to reopen conversations and reply.
-The browser checks for new messages every five seconds while the inbox
-is visible. The SQLite database keeps messages after a listing is removed.
-Only the verified buyer and seller can read or send messages in their thread.
+For production, use Node.js 24 and run `node server.mjs` with environment variables supplied by the host. Set `HOST=0.0.0.0` when the host requires it, terminate HTTPS at a trusted proxy, and preserve the public Host header for origin validation. Use Supabase for cloud deployment, or store SQLite and its WAL files on a writable persistent volume. Back up the database and verify real email delivery and persistence across restart before sharing the deployment.
 
 ## Supabase PostgreSQL
 
@@ -89,3 +86,30 @@ Create a Render Blueprint from the repository's `main` branch. The included
 Enter `DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM` when prompted.
 Use the imported Supabase database as the data source. The application
 does not need a local disk in this deployment.
+## API
+
+| Route | Contract |
+| --- | --- |
+| `GET /api/session` | Returns `{verified}`. |
+| `POST /api/auth/request-code` | Accepts `{email}`. Codes expire in ten minutes, with five guesses, a one-minute resend interval, and a persistent shared delivery budget. |
+| `POST /api/auth/verify-code` | Accepts `{email,code}` and establishes an eight-hour session. |
+| `POST /api/auth/logout` | Revokes the session and clears the cookie. |
+| `GET /api/listings` | Returns `{listings}` and supports `q`, `category`, `term`, `type`, and `mine=1`. |
+| `GET /api/listings/:id` | Returns `{listing}`. Missing listings return 404. |
+| `GET /api/listings/:id/photo` | Returns protected image bytes with `Cache-Control: private, no-store`. Supports HEAD. |
+| `POST /api/listings` | Creates a listing. Requires `photo: {mime,base64}`. |
+| `PATCH /api/listings/:id` | Owner-only update. Send all editable listing fields. Omit photo to retain it. |
+| `DELETE /api/listings/:id` | Owner-only deletion. Returns `{deleted:true}`. |
+| `POST /api/listings/:id/contact` | Opens or reuses a conversation and returns `{conversation:{id}}`. Self-contact returns 400. |
+| `GET /api/conversations`, `POST /api/conversations` | Lists the viewer's conversations or starts the same contact flow using `{listingId}`. |
+| `GET /api/conversations/:id` | Returns thread and messages to participants. |
+| `POST /api/conversations/:id/messages` | Accepts `{body}` of 1–1,000 characters. |
+| `POST /api/ai/suggest` | Accepts `{title,description,category?,condition?}` and returns `{suggestion:{title,description,category,condition,recommendations}}`. JSON body limit is 4 KiB. AI limits are five requests per account and 30 per app instance per minute. |
+
+Listing reads and successful creates and updates share a serializer with `id,title,description,category,condition,term,type,priceCents,tradeTerms,pickupArea,sellerName,isOwner,photoUrl,createdAt`. Dates use ISO 8601. The API returns a display name when available and an ownership flag for the current viewer. Seller emails and account IDs stay private. Catalog IDs are defined in `public/catalog.mjs`; terms are `fall,spring,summer` and types are `sale,trade,free`.
+
+## Testing and limitations
+
+Run `npm test` using Node.js 24. Tests use temporary SQLite, embedded PostgreSQL, and mock email and AI providers. The HTTP tests need to bind a loopback port. See the [integration handoff](docs/marketplace-completion.md) for verification and manual test steps.
+
+The feed displays up to 60 listings and messaging exposes the newest 100 conversations and 100 messages per thread without pagination. The AI request budget is in memory and resets on restart. AI output requires seller review. The upload validator checks image structure and dimensions, and the browser provides a fallback for images it cannot decode. Current photo uploads support a single still image.

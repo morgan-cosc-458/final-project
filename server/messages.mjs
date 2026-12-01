@@ -37,8 +37,9 @@ export async function messaging({ req, url, db, user, json, reply }) {
     return true;
   }
 
-  if (pathname === '/api/conversations' && req.method === 'POST') {
-    const { listingId } = (await json()) ?? {};
+  const contact = /^\/api\/listings\/(\d+)\/contact$/.exec(pathname);
+  if ((pathname === '/api/conversations' || contact) && req.method === 'POST') {
+    const listingId = contact ? Number(contact[1]) : ((await json()) ?? {}).listingId;
     if (!Number.isSafeInteger(listingId) || listingId <= 0) {
       reply(400, { error: 'Choose a valid listing.' });
       return true;
