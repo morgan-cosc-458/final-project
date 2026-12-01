@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Listings | Bear Marketplace</title>
+  <link rel="stylesheet" href="/foundation.css">
+  <script type="module" src="/seller.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Bear Marketplace</h1>
+    <nav>
+      <a href="/">Marketplace</a>
+      <a href="/seller.html" aria-current="page">My Listings</a>
+    </nav>
+  </header>
+
+  <main>
+    <section aria-labelledby="seller-heading">
+      <h2 id="seller-heading">My Seller Dashboard</h2>
+      <p>Manage your listings, add new items, and update items you have posted.</p>
+
+      <p id="seller-message" role="status" aria-live="polite"></p>
+
+      <section aria-labelledby="create-heading">
+        <h3 id="create-heading">Create a Listing</h3>
+
+        <form id="listing-form">
+          <input type="hidden" id="listing-id">
+
+          <label for="title">Item title</label>
+          <input id="title" name="title" type="text" maxlength="100" required>
+
+          <label for="description">Description</label>
+          <textarea id="description" name="description" maxlength="2000" required></textarea>
+
+          <label for="category">Category</label>
+          <select id="category" name="category" required>
+            <option value="">Choose a category</option>
+            <option value="textbooks">Textbooks</option>
+            <option value="electronics">Electronics</option>
+            <option value="dorm-furniture">Dorm Furniture</option>
+            <option value="supplies">School Supplies</option>
+            <option value="clothing">Clothing</option>
+            <option value="other">Other</option>
+          </select>
+
+          <label for="condition">Condition</label>
+          <select id="condition" name="condition" required>
+            <option value="">Choose condition</option>
+            <option value="new">New</option>
+            <option value="like-new">Like New</option>
+            <option value="good">Good</option>
+            <option value="fair">Fair</option>
+          </select>
+
+          <label for="term">Semester</label>
+          <select id="term" name="term" required>
+            <option value="">Choose semester</option>
+            <option value="fall">Fall</option>
+            <option value="spring">Spring</option>
+            <option value="summer">Summer</option>
+          </select>
+
+          <label for="type">Listing type</label>
+          <select id="type" name="type" required>
+            <option value="">Choose listing type</option>
+            <option value="sale">For Sale</option>
+            <option value="trade">Trade</option>
+            <option value="free">Free</option>
+          </select>
+
+          <div id="price-field" hidden>
+            <label for="price">Price ($)</label>
+            <input id="price" name="price" type="number" min="0.01" step="0.01">
+          </div>
+
+          <div id="trade-field" hidden>
+            <label for="trade-terms">What are you looking to trade for?</label>
+            <textarea id="trade-terms" name="tradeTerms" maxlength="500"></textarea>
+          </div>
+
+          <label for="pickup-area">Pickup location (optional)</label>
+          <select id="pickup-area" name="pickupArea">
+            <option value="">Choose a pickup location</option>
+            <option value="baldwin-hall">Baldwin Hall</option>
+            <option value="blount-towers">Blount Towers</option>
+            <option value="cummings-hall">Cummings Hall</option>
+            <option value="harper-tubman-hall">Harper-Tubman Hall</option>
+            <option value="legacy-hall">Legacy Hall</option>
+            <option value="rawlings-hall">Rawlings Hall</option>
+            <option value="thurgood-marshall-hall">Thurgood Marshall Hall</option>
+            <option value="altus-apartments">Altus Apartments</option>
+            <option value="enolia-apartments">Enolia Apartments</option>
+            <option value="hh-midtown">HH Midtown</option>
+            <option value="marble-hall-gardens-apartments">Marble Hall Gardens Apartments</option>
+            <option value="one-calvert-plaza">One Calvert Plaza</option>
+          </select>
+
+          <label for="photo">Listing photo (JPEG, PNG, or WebP; max 1 MB)</label>
+          <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required>
+
+          <div id="photo-preview">
+            <p>Photo preview will appear here.</p>
+            <img id="preview-image" alt="Listing photo preview" hidden>
+          </div>
+
+          <button id="save-listing" type="submit">Create Listing</button>
+          <button id="cancel-edit" type="button" hidden>Cancel Edit</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="my-listings-heading">
+        <h3 id="my-listings-heading">My Listings</h3>
+        <div id="my-listings">
+          <p>Loading your listings...</p>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
