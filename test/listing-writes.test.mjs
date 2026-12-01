@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createApp } from '../server.mjs';
 import { openDatabase } from '../server/db.mjs';
-import { handleListingWrites } from '../server/listing-writes.mjs';
 
 async function startTestApp(t) {
   const db = openDatabase(':memory:');
@@ -13,8 +12,7 @@ async function startTestApp(t) {
   const app = createApp({
     db,
     secret: 'test-secret',
-    sendCode: async (_email, value) => { code = value; },
-    features: [handleListingWrites]
+    sendCode: async (_email, value) => { code = value; }
   }).listen(0, '127.0.0.1');
 
   await once(app, 'listening');
@@ -82,6 +80,19 @@ test('students can create, edit, and delete only their own listings', async (t) 
   const createdBody = await created.json();
   const id = createdBody.listing.id;
   assert.ok(id);
+
+  assert.equal((await fetch(base + '/seller.html')).status, 200);
+  assert.equal((await fetch(base + '/seller.js')).status, 200);
+  const buyerHeaders = { cookie: secondCookie };
+  const feed = await fetch(base + '/api/listings?term=fall', { headers: buyerHeaders });
+  assert.equal((await feed.json()).listings[0].id, id);
+  const itemUrl = base + `/api/listings/${id}`;
+  const detail = await fetch(itemUrl, { headers: buyerHeaders });
+  assert.equal((await detail.json()).listing.title, sampleListing.title);
+  assert.equal((await fetch(itemUrl + '/photo')).status, 401);
+  const photo = await fetch(itemUrl + '/photo', { headers: buyerHeaders });
+  assert.equal(photo.headers.get('content-type'), sampleListing.photo.mime);
+  assert.equal(Buffer.from(await photo.arrayBuffer()).toString('base64'), sampleListing.photo.base64);
 
   const originalPhoto = db.prepare(
     'SELECT photo FROM listings WHERE id = ?'

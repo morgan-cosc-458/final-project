@@ -81,8 +81,27 @@ export function findListings(db, filters, userId) {
   return db.prepare(sql).all(...values, feedLimit).map(serializeListing);
 }
 
-export function listingReads({ req, url, db, user, reply }) {
-  if (url.pathname !== '/api/listings' || !['GET', 'HEAD'].includes(req.method)) return false;
+export function listingReads({ req, res, url, db, user, reply }) {
+  if (!['GET', 'HEAD'].includes(req.method)) return false;
+  const item = /^\/api\/listings\/(\d+)(\/photo)?$/.exec(url.pathname);
+  if (item) {
+    const id = Number(item[1]);
+    const columns = item[2] ? 'photo, photo_mime' : listingColumns;
+    const row = Number.isSafeInteger(id) && db.prepare(
+      `SELECT ${columns} FROM listings WHERE id = ?`
+    ).get(id);
+    if (!row) reply(404, { error: 'Listing not found.' });
+    else if (item[2]) {
+      res.writeHead(200, {
+        'Content-Type': row.photo_mime,
+        'Content-Length': row.photo.length,
+        'Cache-Control': 'private, no-store'
+      });
+      res.end(req.method === 'HEAD' ? undefined : row.photo);
+    } else reply(200, { listing: serializeListing(row) });
+    return true;
+  }
+  if (url.pathname !== '/api/listings') return false;
   let filters;
   try {
     filters = parseListingQuery(url.searchParams);
