@@ -49,10 +49,8 @@ export function marketplaceBrand(href = '/marketplace.html') {
 
 export const navLinks = [
   { key: 'browse', href: '/marketplace.html', text: 'Browse', icon: 'home' },
-  { key: 'free', href: '/marketplace.html?view=free', text: 'Free & Donate', icon: 'gift' },
-  { key: 'mine', href: '/marketplace.html?view=mine', text: 'My listings', icon: 'list' },
+  { key: 'mine', href: '/seller.html', text: 'My Listings', icon: 'list' },
   { key: 'messages', href: '/messages.html', text: 'Messages', icon: 'message' },
-  { key: 'sell', href: '/seller.html', text: 'Sell an item', icon: 'plus' },
   { key: 'account', href: '/account.html', text: 'My account', icon: 'account' }
 ];
 

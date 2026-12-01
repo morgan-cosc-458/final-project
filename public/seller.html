@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,14 +11,17 @@
   <div class="app-shell">
   <header class="site-header" id="site-header"></header>
   <main class="page">
-    <section class="hero" aria-labelledby="seller-heading">
-      <h1 id="seller-heading">Seller dashboard</h1>
-      <p class="lede">Post an item or manage your existing listings.</p>
+    <section class="hero seller-hero" aria-labelledby="seller-heading">
+      <div>
+        <h1 id="seller-heading">My Listings</h1>
+        <p class="lede">Manage your items for sale, trade, or donation.</p>
+      </div>
+      <button class="btn btn-primary" id="new-listing" type="button" hidden>+ Create listing</button>
       <p id="seller-message" role="status"></p>
     </section>
     <div class="seller-layout">
-      <section class="panel seller-panel" aria-labelledby="create-heading">
-        <h3 id="create-heading">Create a Listing</h3>
+      <section class="panel seller-panel" id="listing-editor" aria-labelledby="create-heading" hidden>
+        <h2 id="create-heading">Create listing</h2>
 
         <form id="listing-form" hidden>
           <input type="hidden" id="listing-id">
@@ -62,8 +64,8 @@
           <select class="select" id="type" name="type" required>
             <option value="">Choose listing type</option>
             <option value="sale">For Sale</option>
-            <option value="trade">Trade</option>
-            <option value="free">Free</option>
+            <option value="trade">For Trade</option>
+            <option value="free">Free &amp; Donate</option>
           </select>
 
           <div id="price-field" hidden>
@@ -115,13 +117,13 @@
           </section>
 
           <button class="btn btn-primary" id="save-listing" type="submit">Create Listing</button>
-          <button class="btn btn-quiet" id="cancel-edit" type="button" hidden>Cancel Edit</button>
+          <button class="btn btn-quiet" id="cancel-edit" type="button">Cancel</button>
         </form>
       </section>
 
       <section class="panel seller-panel" aria-labelledby="my-listings-heading">
-        <h3 id="my-listings-heading">My Listings</h3>
-        <div id="my-listings">
+        <div class="inventory-heading"><h2 id="my-listings-heading">Your items</h2><p id="inventory-count" role="status"></p></div>
+        <div id="my-listings" class="inventory-grid">
           <p>Loading your listings...</p>
         </div>
       </section>

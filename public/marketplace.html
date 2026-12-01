@@ -14,10 +14,12 @@
   <header class="site-header" id="site-header"></header>
 
   <main id="main" class="page">
-    <section class="hero" aria-labelledby="page-title">
-      <p class="chip-badge" id="page-badge">Verified Morgan students only</p>
-      <h1 id="page-title">Buy. Sell. Pass it on.</h1>
-      <p class="lede" id="page-lede">Textbooks, dorm gear, and more from students around campus. Meet at a public spot you both agree on.</p>
+    <section class="hero browse-hero" aria-labelledby="page-title">
+      <div class="browse-intro">
+        <p class="chip-badge" id="page-badge">Verified Morgan students only</p>
+        <h1 id="page-title">Buy. Sell. Pass it on.</h1>
+        <p class="lede" id="page-lede">Textbooks, dorm gear, and more from students around campus.</p>
+      </div>
 
       <form class="search-panel" id="search-form" role="search">
         <fieldset class="segmented" id="type-group">
@@ -25,7 +27,7 @@
           <label><input type="radio" name="type" value="" checked><span>All</span></label>
           <label><input type="radio" name="type" value="sale"><span>For sale</span></label>
           <label><input type="radio" name="type" value="trade"><span>Trade</span></label>
-          <label><input type="radio" name="type" value="free"><span>Free</span></label>
+          <label><input type="radio" name="type" value="free"><span>Free &amp; Donate</span></label>
         </fieldset>
         <div class="search-field">
           <label for="q" class="visually-hidden">Search listings</label>
@@ -45,6 +47,10 @@
           <button type="button" class="btn btn-quiet" id="clear-filters" hidden>Clear filters</button>
         </div>
       </div>
+      <aside id="donate-panel" class="donate-panel" hidden>
+        <p>Give away an item you no longer need.</p>
+        <a class="btn btn-quiet" href="/seller.html?type=free">Donate an item</a>
+      </aside>
     </section>
 
     <section class="results" id="results" tabindex="-1" aria-labelledby="results-heading">

@@ -17,9 +17,9 @@ The optional seed loads 25 fictional listings and bundled demo photos into the c
 
 ## Use the marketplace
 
-1. **Browse** shows the newest listings. Enter keywords and combine category, semester, and listing type filters. **Free & Donate** stays scoped to free listings. **My listings** shows items owned by your account.
+1. **Browse** shows the newest listings. Enter keywords and combine category, semester, and listing type filters. **Free & Donate** is a listing-type filter inside Browse. **My Listings** shows items owned by your account.
 2. Open a listing title to view its photo, description, price or trade terms, condition, category, semester, pickup area, seller display name, and posting date. **Message seller** starts or reopens a private conversation. Messages are visible only to the buyer and seller.
-3. Open **Sell an item** to create a sale, trade, or free listing. Sale requires a price and trade requires trade terms. Add one JPEG, PNG, or WebP photo up to 1 MiB and 16 megapixels. **Donate an item** opens this form with Free selected.
+3. From **My Listings**, choose **Create listing** to create a sale, trade, or free listing. Sale requires a price and trade requires trade terms. Add one JPEG, PNG, or WebP photo up to 1 MiB and 16 megapixels. **Donate an item** opens this form with Free selected.
 4. Use **Edit listing** from your own item or open the seller dashboard. Saving an edit retains the photo unless you choose a replacement. Delete from the dashboard. Existing conversation messages remain accessible after the listing is deleted.
 5. Use **Messages** to reopen threads and reply. The inbox refreshes every five seconds while visible.
 

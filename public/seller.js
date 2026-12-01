@@ -1,8 +1,14 @@
 import { mountNav } from '/nav.mjs';
+import { label, categoryLabels, typeLabels, termLabels } from '/labels.mjs';
+import { priceText } from '/marketplace-state.mjs';
 
-mountNav('sell');
+mountNav('mine');
 
 const form = document.querySelector('#listing-form');
+const editor = document.querySelector('#listing-editor');
+const editorHeading = document.querySelector('#create-heading');
+const newListing = document.querySelector('#new-listing');
+const inventoryCount = document.querySelector('#inventory-count');
 const message = document.querySelector('#seller-message');
 const listingsContainer = document.querySelector('#my-listings');
 const listingId = document.querySelector('#listing-id');
@@ -157,36 +163,69 @@ function resetForm() {
   clearPreview();
 
   saveButton.textContent = 'Create Listing';
-  cancelButton.hidden = true;
 
   updateTypeFields();
 }
 
+function showEditor(title) {
+  editorHeading.textContent = title;
+  editor.hidden = false;
+  form.hidden = false;
+  newListing.hidden = true;
+  form.elements.title.focus({ preventScroll: true });
+  editor.scrollIntoView({ block: 'nearest' });
+}
+
+function closeEditor() {
+  resetForm();
+  editor.hidden = true;
+  form.hidden = true;
+  newListing.hidden = false;
+  history.replaceState(null, '', location.pathname);
+  newListing.focus({ preventScroll: true });
+}
+
+function startNewListing(preset) {
+  resetForm();
+  if (preset === 'free') typeSelect.value = 'free';
+  updateTypeFields();
+  showMessage('');
+  showEditor(preset === 'free' ? 'Donate an item' : 'Create listing');
+}
+
 function renderListings(listings) {
+  inventoryCount.textContent = listings.length + (listings.length === 1 ? ' item' : ' items');
   if (!listings.length) {
-    listingsContainer.innerHTML = '<p>You have not posted any listings yet.</p>';
+    listingsContainer.innerHTML = '<p class="inventory-empty">You haven’t posted any listings yet.</p>';
     return;
   }
 
   listingsContainer.innerHTML = listings.map(listing => {
-    const photo = `/api/listings/${encodeURIComponent(listing.id)}/photo`;
-
+    const id = encodeURIComponent(listing.id);
     return `
       <article class="seller-listing">
-        <img src="${photo}" alt="${escapeHTML(listing.title)}" width="160" loading="lazy">
-        <h4>${escapeHTML(listing.title)}</h4>
-        <p>${escapeHTML(listing.description)}</p>
-        <p>Type: ${escapeHTML(listing.type)}</p>
-        <p>Category: ${escapeHTML(listing.category)}</p>
-        ${listing.type === 'sale' ? `<p>Price: $${(listing.priceCents / 100).toFixed(2)}</p>` : ''}
-        ${listing.type === 'trade' ? `<p>Trade: ${escapeHTML(listing.tradeTerms)}</p>` : ''}
-        <button class="btn btn-quiet" type="button" data-edit="${listing.id}">Edit</button>
-        <button class="btn btn-danger" type="button" data-delete="${listing.id}">Delete</button>
+        <a class="inventory-photo" href="/item.html?id=${id}">
+          <img src="/api/listings/${id}/photo" alt="${escapeHTML(listing.title)}" loading="lazy">
+        </a>
+        <div class="inventory-details">
+          <div class="inventory-title">
+            <h3><a href="/item.html?id=${id}">${escapeHTML(listing.title)}</a></h3>
+            <strong>${escapeHTML(priceText(listing))}</strong>
+          </div>
+          <ul class="tags">
+            <li class="tag">${escapeHTML(label(typeLabels, listing.type))}</li>
+            <li class="tag">${escapeHTML(label(categoryLabels, listing.category))}</li>
+            <li class="tag">${escapeHTML(label(termLabels, listing.term))}</li>
+          </ul>
+          <div class="inventory-actions">
+            <button class="btn btn-quiet" type="button" data-edit="${id}">Edit</button>
+            <button class="btn btn-quiet inventory-delete" type="button" data-delete="${id}">Delete</button>
+          </div>
+        </div>
       </article>
     `;
   }).join('');
 }
-
 async function loadListings() {
   listingsContainer.textContent = 'Loading your listings...';
 
@@ -234,14 +273,12 @@ async function editListing(id) {
     previewImage.hidden = false;
 
     saveButton.textContent = 'Save Changes';
-    cancelButton.hidden = false;
 
     showMessage(
       'Editing your listing. Choose a new photo only if you want to replace the current one.'
     );
 
-    form.elements.title.focus({ preventScroll: true });
-    form.scrollIntoView({ behavior: 'smooth' });
+    showEditor('Edit listing');
   } catch (error) {
     showMessage(error.message, true);
   }
@@ -280,9 +317,10 @@ listingsContainer.addEventListener('click', event => {
   }
 });
 
+newListing.addEventListener('click', () => startNewListing());
 cancelButton.addEventListener('click', () => {
-  resetForm();
-  showMessage('Edit cancelled.');
+  closeEditor();
+  showMessage('');
 });
 
 form.addEventListener('submit', async event => {
@@ -333,7 +371,7 @@ form.addEventListener('submit', async event => {
 
     showMessage(isEditing ? 'Listing updated!' : 'Listing created!');
 
-    resetForm();
+    closeEditor();
     await loadListings();
   } catch (error) {
     showMessage(error.message, true);
@@ -361,12 +399,14 @@ async function startDashboard() {
     }
 
     const params = new URLSearchParams(location.search);
-    if (params.get('type') === 'free') typeSelect.value = 'free';
-    updateTypeFields();
-    form.hidden = false;
+    newListing.hidden = false;
     await loadListings();
     const edit = params.get('edit');
-    if (/^[1-9]\d*$/.test(edit ?? '') && Number.isSafeInteger(Number(edit))) await editListing(edit);
+    if (/^[1-9]\d*$/.test(edit ?? '') && Number.isSafeInteger(Number(edit))) {
+      await editListing(edit);
+    } else if (params.get('new') === '1' || params.get('type') === 'free') {
+      startNewListing(params.get('type'));
+    }
   } catch (error) {
     showMessage(error.message, true);
   }

@@ -18,25 +18,12 @@ const feedState = $('#feed-state');
 const count = $('#result-count');
 
 const feedLimit = 60;
-const viewText = {
-  browse: {
-    title: 'Browse', badge: 'Verified Morgan students only', heading: 'Buy. Sell. Pass it on.',
-    lede: 'Textbooks, dorm gear, and more from students around campus. Meet at a public spot you both agree on.',
-    results: 'Latest listings'
-  },
-  free: {
-    title: 'Free & Donate', badge: 'Free & Donate', heading: 'Give it away. Pick it up.',
-    lede: 'Everything here is free. Pass on what you no longer need and help a fellow Bear.',
-    results: 'Free listings'
-  },
-  mine: {
-    title: 'My listings', badge: 'My listings', heading: 'Your listings',
-    lede: 'Everything you have posted. Open a listing to review, edit, or remove it.',
-    results: 'Your listings'
-  }
-};
-
 let state = readState(new URLSearchParams(location.search));
+if (state.view === 'mine') location.replace('/seller.html');
+if (state.view === 'free') {
+  state = { ...state, view: 'browse' };
+  history.replaceState(null, '', location.pathname + '?' + pageQuery(state));
+}
 let controller;
 let lastQuery = null;
 let debounce;
@@ -48,17 +35,8 @@ function el(tag, props = {}, ...children) {
 }
 
 function setupView() {
-  const text = viewText[state.view];
-  document.title = `${text.title} | Bear Marketplace`;
-  $('#page-badge').replaceChildren(icon(state.view === 'free' ? 'gift' : state.view === 'mine' ? 'list' : 'shield'),
-    document.createTextNode(text.badge));
-  $('#page-title').textContent = text.heading;
-  $('#page-lede').textContent = text.lede;
-  $('#results-heading').textContent = text.results;
-  // The Free/Donate view is locked to type=free, so the type switch is not offered there.
-  typeGroup.hidden = state.view === 'free';
-  document.body.dataset.view = state.view;
-  mountNav(state.view);
+  $('#page-badge').prepend(icon('shield'));
+  mountNav('browse');
 
   const searchIcon = icon('search', 'icon search-icon');
   $('.search-field').prepend(searchIcon);
@@ -81,11 +59,12 @@ function syncControls() {
   for (const button of chips.children) button.setAttribute('aria-pressed', String(button.dataset.value === state.category));
   termSelect.value = state.term;
   clearButton.hidden = !hasActiveFilters(state);
+  $('#results-heading').textContent = state.type === 'free' ? 'Free & Donate listings' : 'Latest listings';
+  $('#donate-panel').hidden = state.type !== 'free';
 }
 
 function update(changes, { immediate = true } = {}) {
   state = { ...state, ...changes };
-  if (state.view === 'free') state.type = 'free';
   syncControls();
   const query = pageQuery(state);
   history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
@@ -159,14 +138,10 @@ function render(listings) {
       showState({ kind: 'no-results', title: 'No listings match',
         message: 'Try a different keyword, category, or term.', action: clear });
     } else {
-      const empty = {
-        browse: ['No listings yet', 'Be the first to post something for fellow Bears.'],
-        free: ['Nothing free right now', 'Check back soon, or give away something you no longer need.'],
-        mine: ['You have not posted anything yet', 'Create a listing and it will show up here.']
-      }[state.view];
-      const sell = el('a', { className: 'btn btn-primary', href: state.view === 'free' ? '/seller.html?type=free' : '/seller.html' }, icon('plus'),
-        document.createTextNode(state.view === 'free' ? 'Donate an item' : 'Sell an item'));
-      showState({ kind: 'empty', title: empty[0], message: empty[1], action: sell });
+      const sell = el('a', { className: 'btn btn-primary', href: '/seller.html?new=1' }, icon('plus'),
+        document.createTextNode('Create a listing'));
+      showState({ kind: 'empty', title: 'No listings yet',
+        message: 'Be the first to post something for fellow Bears.', action: sell });
     }
     return;
   }
@@ -226,16 +201,18 @@ function resetFilters() {
   search.focus();
 }
 
-setupView();
-syncControls();
+if (state.view !== 'mine') {
+  setupView();
+  syncControls();
 
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  update({ q: search.value });
-});
-search.addEventListener('input', () => update({ q: search.value }, { immediate: false }));
-typeGroup.addEventListener('change', (event) => update({ type: event.target.value }));
-termSelect.addEventListener('change', () => update({ term: termSelect.value }));
-clearButton.addEventListener('click', resetFilters);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    update({ q: search.value });
+  });
+  search.addEventListener('input', () => update({ q: search.value }, { immediate: false }));
+  typeGroup.addEventListener('change', (event) => update({ type: event.target.value }));
+  termSelect.addEventListener('change', () => update({ term: termSelect.value }));
+  clearButton.addEventListener('click', resetFilters);
 
-load();
+  load();
+}

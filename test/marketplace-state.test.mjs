@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readState, apiQuery, pageQuery, clearFilters, hasActiveFilters, priceText, relativeTime, itemHref }
   from '../public/marketplace-state.mjs';
+import { navLinks } from '../public/nav.mjs';
 import { categories, conditions, terms, listingTypes } from '../public/catalog.mjs';
 import { categoryLabels, conditionLabels, termLabels, typeLabels } from '../public/labels.mjs';
 
@@ -58,4 +59,12 @@ test('display helpers format prices, dates, and detail links', () => {
   assert.equal(relativeTime('2026-11-28T12:00:00Z', now), '2 days ago');
   assert.equal(relativeTime('2026-11-16T12:00:00Z', now), '2 weeks ago');
   assert.equal(itemHref(42), '/item.html?id=42');
+});
+
+test('the main navigation keeps Browse and My Listings as the only listing destinations', () => {
+  assert.deepEqual(navLinks.map(({ key }) => key), ['browse', 'mine', 'messages', 'account']);
+  assert.equal(navLinks.find(({ key }) => key === 'mine').href, '/seller.html');
+  const freeBrowse = state('type=free&term=fall');
+  assert.equal(freeBrowse.view, 'browse');
+  assert.equal(apiQuery(freeBrowse), 'term=fall&type=free');
 });
