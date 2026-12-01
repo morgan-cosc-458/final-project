@@ -86,6 +86,10 @@ Create a Render Blueprint from the repository's `main` branch. The included
 Enter `DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM` when prompted.
 Use the imported Supabase database as the data source. The application
 does not need a local disk in this deployment.
+
+To enter the database password separately, set `DATABASE_URL` to
+`postgresql://USERNAME@POOLER_HOST:5432/postgres` and add `DATABASE_PASSWORD`
+as a separate secret environment variable. The server URL-encodes it.
 ## API
 
 | Route | Contract |

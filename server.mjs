@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { asDataStore, connectPostgres } from './server/data-store.mjs';
+import { asDataStore, connectPostgres, databaseUrlFromEnv } from './server/data-store.mjs';
 import { openDatabase } from './server/db.mjs';
 import { createAuth } from './server/auth.mjs';
 import { makeEmailSender } from './server/email.mjs';
@@ -112,8 +112,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   }
   let db;
   try {
-    db = env.DATABASE_URL ? connectPostgres(env.DATABASE_URL) : openDatabase(env.DB_PATH || 'data/bear.sqlite');
-    if (env.DATABASE_URL) await db.get('SELECT id FROM users LIMIT 1');
+    const url = databaseUrlFromEnv(env);
+    db = url ? connectPostgres(url) : openDatabase(env.DB_PATH || 'data/bear.sqlite');
+    if (url) await db.get('SELECT id FROM users LIMIT 1');
   } catch (error) {
     await db?.close();
     if (error.code === 'DATABASE_URL_INVALID') throw error;

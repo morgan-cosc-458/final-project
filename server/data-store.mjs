@@ -38,6 +38,22 @@ export function postgresStore(pool) {
   };
 }
 
+export function databaseUrlFromEnv(env) {
+  if (!env.DATABASE_PASSWORD) return env.DATABASE_URL;
+  let url;
+  try {
+    url = new URL(env.DATABASE_URL);
+    if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.username ||
+        url.password || url.hash) throw new Error('Invalid URL template');
+  } catch {
+    throw Object.assign(new Error(
+      'When DATABASE_PASSWORD is set, DATABASE_URL must be a valid PostgreSQL URL without a password.'
+    ), { code: 'DATABASE_URL_INVALID' });
+  }
+  url.password = encodeURIComponent(env.DATABASE_PASSWORD);
+  return url.href;
+}
+
 export function connectPostgres(url) {
   let connection;
   try {

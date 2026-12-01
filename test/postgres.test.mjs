@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp } from '../server.mjs';
-import { connectPostgres, postgresStore } from '../server/data-store.mjs';
+import { connectPostgres, databaseUrlFromEnv, postgresStore } from '../server/data-store.mjs';
 import { applySchema, importSnapshot } from '../database/import-sqlite.mjs';
 
 test('PostgreSQL imports marketplace data and serves the same protected CRUD and messaging', async t => {
@@ -94,4 +94,15 @@ test('malformed configuration reports a safe error without the secret URL', () =
     assert.doesNotMatch(error.stack, /sample-secret/);
     return true;
   });
+});
+
+test('separate database password encodes reserved URL characters', () => {
+  const base = 'postgresql://postgres.project@pooler.example.test:5432/postgres';
+  const password = 'sample#secret%:@/ with+punctuation';
+  const url = new URL(databaseUrlFromEnv({ DATABASE_URL: base, DATABASE_PASSWORD: password }));
+  assert.equal(decodeURIComponent(url.password), password);
+  assert.equal(url.hostname, 'pooler.example.test');
+  assert.throws(() => databaseUrlFromEnv({
+    DATABASE_URL: 'postgresql://postgres:sample@example.test/postgres', DATABASE_PASSWORD: password
+  }), /without a password/);
 });
