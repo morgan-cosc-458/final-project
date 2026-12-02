@@ -1,0 +1,55 @@
+name: Transfer Bear Marketplace AI key to Render
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bear-marketplace-render-ai-key
+  cancel-in-progress: false
+
+jobs:
+  transfer:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Update the Render environment variable
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.error import HTTPError, URLError
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+          class NoRedirects(HTTPRedirectHandler):
+              def redirect_request(self, request, fp, code, msg, headers, new_url):
+                  return None
+
+          for name in ("OPENAI_API_KEY", "RENDER_API_KEY"):
+              if not os.environ.get(name, "").strip():
+                  raise SystemExit(f"Missing GitHub Actions secret: {name}")
+
+          endpoint = "https://api.render.com/v1/services/srv-dc7e6q59fdbs73a9if4g"
+          request = Request(
+              endpoint + "/env-vars/OPENAI_API_KEY",
+              data=json.dumps({"value": os.environ["OPENAI_API_KEY"].strip()}).encode(),
+              headers={
+                  "Authorization": "Bearer " + os.environ["RENDER_API_KEY"].strip(),
+                  "Content-Type": "application/json",
+              },
+              method="PUT",
+          )
+          try:
+              with build_opener(NoRedirects).open(request, timeout=30):
+                  pass
+          except HTTPError as error:
+              raise SystemExit(f"Render rejected the update (HTTP {error.code}).")
+          except (URLError, TimeoutError):
+              raise SystemExit("Could not reach Render.")
+          print("Updated OPENAI_API_KEY on the Bear Marketplace service.")
+          PY
