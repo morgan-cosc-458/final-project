@@ -1,0 +1,9 @@
+.ai-assistant { display: grid; gap: .8rem; margin-block: .7rem; padding-block: 1.2rem; border-block: 1px solid var(--line); }
+.ai-assistant > button { justify-self: start; }
+.ai-privacy, #ai-review-note { color: var(--muted); font-size: .9rem; }
+#ai-status:empty { display: none; }
+#ai-status[data-error="true"] { color: var(--danger); }
+#ai-preview { padding: 1rem; border-inline-start: 3px solid var(--accent); background: var(--surface-2); }
+#ai-preview > * + * { margin-top: .75rem; }
+#ai-suggestion { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-actions { display: flex; gap: .65rem; flex-wrap: wrap; }

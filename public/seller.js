@@ -1,6 +1,7 @@
 import { mountNav } from '/nav.mjs';
 import { label, categoryLabels, typeLabels, termLabels } from '/labels.mjs';
 import { priceText } from '/marketplace-state.mjs';
+import { mountAiAssistant } from '/ai-assistant.js';
 
 mountNav('mine');
 
@@ -26,18 +27,7 @@ const cancelButton = document.querySelector('#cancel-edit');
 
 let selectedPhoto = null;
 let previewUrl;
-let aiDraftVersion = 0;
-let suggestion;
-const aiButton = document.querySelector('#generate-ai');
-const aiStatus = document.querySelector('#ai-status');
-const aiPreview = document.querySelector('#ai-preview');
-
-function clearSuggestion() {
-  aiDraftVersion += 1;
-  suggestion = undefined;
-  aiPreview.hidden = true;
-  aiStatus.textContent = '';
-}
+const aiAssistant = mountAiAssistant({ form, request: api });
 
 function clearPreview() {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -181,7 +171,7 @@ function readPhoto(file) {
 }
 
 function resetForm() {
-  clearSuggestion();
+  aiAssistant.reset();
   form.reset();
   listingId.value = '';
   selectedPhoto = null;
@@ -270,7 +260,7 @@ async function editListing(id) {
     const listing = result.listing;
 
     if (!listing.isOwner) throw new Error('You can only edit your own listings.');
-    clearSuggestion();
+    aiAssistant.reset();
     clearPreview();
     listingId.value = listing.id;
     form.elements.title.value = listing.title;
@@ -438,67 +428,6 @@ async function startDashboard() {
     showMessage(error.message, true);
   }
 }
-
-form.addEventListener('input', clearSuggestion);
-
-aiButton.addEventListener('click', async () => {
-  clearSuggestion();
-  const version = aiDraftVersion;
-  const title = form.elements.title.value.trim();
-  if (!title) {
-    aiStatus.textContent = 'Enter an item title first.';
-    form.elements.title.focus();
-    return;
-  }
-
-  aiButton.disabled = true;
-  aiStatus.textContent = 'Generating suggestions…';
-  try {
-    const result = await api('/api/ai/suggest', {
-      method: 'POST',
-      body: JSON.stringify({
-        title,
-        description: form.elements.description.value.slice(0, 1500),
-        category: form.elements.category.value,
-        condition: form.elements.condition.value
-      })
-    });
-    if (version !== aiDraftVersion) return;
-    suggestion = result.suggestion;
-    document.querySelector('#ai-suggestion').textContent = [
-      suggestion.title, suggestion.description, 'Category: ' + suggestion.category,
-      suggestion.condition ? 'Condition: ' + suggestion.condition : ''
-    ].filter(Boolean).join('\n');
-    document.querySelector('#ai-recommendations').replaceChildren(...suggestion.recommendations.map(tip => {
-      const li = document.createElement('li');
-      li.textContent = tip;
-      return li;
-    }));
-    aiPreview.hidden = false;
-    aiStatus.textContent = result.source === 'basic'
-      ? 'AI is unavailable. Basic suggestions are ready to review.'
-      : 'Review the AI suggestions and check the item details before applying.';
-  } catch (error) {
-    if (version === aiDraftVersion) aiStatus.textContent = error.message;
-  } finally {
-    aiButton.disabled = false;
-  }
-});
-
-document.querySelector('#apply-ai').addEventListener('click', () => {
-  if (!suggestion) return;
-  form.elements.title.value = suggestion.title;
-  form.elements.description.value = suggestion.description;
-  form.elements.category.value = suggestion.category;
-  if (suggestion.condition) form.elements.condition.value = suggestion.condition;
-  clearSuggestion();
-  aiButton.focus();
-  aiStatus.textContent = 'Suggestions applied to your draft.';
-});
-document.querySelector('#discard-ai').addEventListener('click', () => {
-  clearSuggestion();
-  aiButton.focus();
-});
 
 startDashboard();
 
