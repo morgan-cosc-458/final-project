@@ -37,6 +37,8 @@ const assets = new Map([
   ['/nav.mjs', ['nav.mjs', 'text/javascript']],
   ['/seller.html', ['seller.html', 'text/html']],
   ['/seller.js', ['seller.js', 'text/javascript']],
+  ['/ai-assistant.js', ['ai-assistant.js', 'text/javascript']],
+  ['/ai-assistant.css', ['ai-assistant.css', 'text/css']],
   ['/styles.css', ['styles.css', 'text/css']]
 ]);
 

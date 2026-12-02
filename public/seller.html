@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Listings | Bear Marketplace</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/ai-assistant.css">
   <script type="module" src="/seller.js"></script>
 </head>
 <body>
@@ -103,16 +104,22 @@
             <img id="preview-image" alt="Listing photo preview" hidden>
           </div>
 
-          <section aria-labelledby="ai-heading">
-            <h4 id="ai-heading">AI Listing Assistant</h4>
-            <p>Suggestions use your title, description excerpt, category, and condition. Keep personal information out of listing drafts.</p>
-            <button class="btn btn-primary" id="generate-ai" type="button">Get listing suggestions</button>
-            <p id="ai-status" role="status"></p>
-            <div id="ai-preview" hidden>
+          <section class="ai-assistant" id="ai-assistant" aria-labelledby="ai-heading" aria-busy="false">
+            <h3 id="ai-heading">AI Listing Assistant</h3>
+            <p>Get a draft description, suggested category, and estimated sale price. You review and edit every suggestion before saving.</p>
+            <p class="ai-privacy">Only your title, condition, listing type, and the first 1,500 characters of your description are sent to OpenAI. Keep personal information out of these fields.</p>
+            <button class="btn btn-primary" id="generate-ai" type="button">Suggest Listing Details</button>
+            <p id="ai-status" role="status" aria-live="polite"></p>
+            <div id="ai-preview" aria-labelledby="ai-preview-heading" hidden>
+              <h4 id="ai-preview-heading">Review suggestion</h4>
               <p id="ai-suggestion"></p>
-              <ul id="ai-recommendations"></ul>
-              <button class="btn btn-primary" id="apply-ai" type="button">Apply Suggestions</button>
-              <button class="btn btn-quiet" id="discard-ai" type="button">Discard</button>
+              <p><strong>Category:</strong> <span id="ai-category"></span></p>
+              <p id="ai-price-row"><strong>Estimated price:</strong> <span id="ai-price"></span></p>
+              <p id="ai-review-note"></p>
+              <div class="ai-actions">
+                <button class="btn btn-primary" id="apply-ai" type="button" disabled>Apply suggestion</button>
+                <button class="btn btn-quiet" id="discard-ai" type="button">Discard</button>
+              </div>
             </div>
           </section>
 

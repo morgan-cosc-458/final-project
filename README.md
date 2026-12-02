@@ -10,8 +10,10 @@ Requires Node.js 24 and pnpm.
 pnpm install --frozen-lockfile
 cp .env.example .env
 node --env-file=.env server/seed.mjs
-node --env-file=.env server.mjs
+npm start
 ```
+
+`npm start` loads the optional, Git-ignored `.env` file. Environment variables already supplied by the host take precedence over values in that file.
 
 The optional seed loads 25 fictional listings and bundled demo photos into the configured development database. Use a fresh local database for repeatable demos. Seeding is disabled in production. Open http://127.0.0.1:3000 and request a code for a synthetic `@morgan.edu` address. With `LOCAL_EMAIL_CODES=1` on loopback in development, read the code from the server terminal and enter it on the sign-in page. Never use terminal code delivery on a shared or hosted instance.
 
@@ -25,11 +27,15 @@ The optional seed loads 25 fictional listings and bundled demo photos into the c
 
 ## AI Listing Assistant
 
-For a local demo, add `AI_MOCK=1` to `.env` and restart. For provider-backed suggestions, set `OPENAI_API_KEY` on the server. The model defaults to `gpt-4o-mini`; `OPENAI_MODEL` can override it with a Chat Completions model that supports Structured Outputs. Store the key in server configuration. Production ignores mock mode.
+The assistant uses one server-side OpenAI Responses API call per request. Configure `OPENAI_API_KEY` on the server and enable OpenAI API billing for live requests. The current default model is `gpt-6.1-terra`; `OPENAI_MODEL` can select a Responses API model that supports Structured Outputs. Requests to `gpt-6.1-terra` use reasoning effort `none`; other model overrides omit that option. Confirm the selected model's availability before a live run. Credentials stay in server configuration. The current implementation supports OpenAI only.
 
-Enter a draft title and item notes, and optionally select a category and condition. Choose **Get listing suggestions**, review the preview and recommendations, then choose **Apply Suggestions** or **Discard**. Applying modifies the draft fields only. Review the facts before saving. When the AI provider is unavailable, the form labels its rule-based fallback as basic suggestions. Manual listing creation stays available.
+Enter a title, condition, listing type, and optional item notes. Choose **Suggest Listing Details** to request a description, category, and estimated sale price. Review the preview, then choose **Apply suggestion** or **Discard**. Applying changes editable description, category, and price fields without publishing. Edit the facts and estimated price before using the existing **Create Listing** or **Save Changes** button. Trade and free suggestions have no price.
 
-Provider requests include only title, up to 1,500 characters of notes, category, and condition. Common email and phone-like patterns are redacted. Keep personal information out of notes because pattern matching cannot detect every form of personal information.
+Editing a draft invalidates a pending or reviewed suggestion so an older response cannot overwrite newer manual changes. Provider errors and missing credentials show an explicit error and preserve manual input. The seller can still post manually; failures do not silently return a basic suggestion.
+
+For a deterministic local demo, set `AI_MOCK=1` in the development server environment. The preview explicitly labels the response as a fixture that did not call OpenAI. Production ignores this flag. Fixture results and automated test responses are not evidence of a successful live provider call.
+
+Current browser requests send only the title, condition, listing type, and first 1,500 characters of the description. The legacy request format can also include a category. Identity, photos, contact information, and database records are not included automatically. Common email and phone-like patterns are redacted, but pattern matching cannot detect every form of personal information. Keep personal information out of item fields. See the [Person 4 handoff](docs/person4/HANDOFF.md) for implementation details, test evidence, and pending manual checks.
 
 ## Configuration and deployment
 
@@ -42,8 +48,8 @@ Provider requests include only title, up to 1,500 characters of notes, category,
 | `LOCAL_EMAIL_CODES` | Enables console delivery on loopback in development when set to `1`. |
 | `AUTH_SECRET` | Server auth secret. Production requires at least 32 characters. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Resend credentials and verified sender for real email delivery. |
-| `AI_MOCK` | Optional deterministic local suggestions when set to `1`. |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional live AI configuration. |
+| `AI_MOCK` | Set to `1` for explicitly labeled development fixtures. Ignored in production. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Server-only OpenAI Responses configuration. API billing is required for live requests; the current default model is `gpt-6.1-terra`. |
 
 For production, use Node.js 24 and run `node server.mjs` with environment variables supplied by the host. Set `HOST=0.0.0.0` when the host requires it, terminate HTTPS at a trusted proxy, and preserve the public Host header for origin validation. Use Supabase for cloud deployment, or store SQLite and its WAL files on a writable persistent volume. Back up the database and verify real email delivery and persistence across restart before sharing the deployment.
 
@@ -70,7 +76,7 @@ serves the frontend, API, and Resend email-code flow.
    listing photos, conversations, and messages. It rejects repeat imports and
    targets that already contain marketplace records. Existing codes and
    sessions expire at cutover; users sign in again using a new code.
-3. Start with `node --env-file=.env server.mjs`. The app checks the cloud
+3. Start with `npm start`. The app checks the cloud
    schema before serving requests. Keep a copy of the SQLite source until the
    hosted sign-in, listing CRUD, photos, and messages have been verified.
 
@@ -86,6 +92,12 @@ Create a Render Blueprint from the repository's `main` branch. The included
 Enter `DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM` when prompted.
 Use the imported Supabase database as the data source. The application
 does not need a local disk in this deployment.
+
+For live AI suggestions, add `OPENAI_API_KEY` as a secret in the Render
+service's environment settings, optionally set `OPENAI_MODEL`, and restart
+or redeploy. The local `.env` is excluded from Git and is not transferred
+to Render. Keep `AI_MOCK` disabled for live verification. Without the API
+key, sellers can post manually and the assistant reports unavailability.
 
 To enter the database password separately, set `DATABASE_URL` to
 `postgresql://USERNAME@POOLER_HOST:5432/postgres` and add `DATABASE_PASSWORD`
@@ -108,7 +120,7 @@ as a separate secret environment variable. The server URL-encodes it.
 | `GET /api/conversations`, `POST /api/conversations` | Lists the viewer's conversations or starts the same contact flow using `{listingId}`. |
 | `GET /api/conversations/:id` | Returns thread and messages to participants. |
 | `POST /api/conversations/:id/messages` | Accepts `{body}` of 1–1,000 characters. |
-| `POST /api/ai/suggest` | Accepts `{title,description,category?,condition?}` and returns `{suggestion:{title,description,category,condition,recommendations}}`. JSON body limit is 4 KiB. AI limits are five requests per account and 30 per app instance per minute. |
+| `POST /api/ai/suggest` | Accepts `{title,condition,type,details}` and returns `{description,category,priceCents,source,suggestion}`. Sale price is positive integer cents; trade/free price is null. The legacy `{title,description,category?,condition?}` request and nested `suggestion` response remain supported. JSON body limit is 8 KiB. Limits are five requests per account and 30 per app instance per minute. |
 
 Listing reads and successful creates and updates share a serializer with `id,title,description,category,condition,term,type,priceCents,tradeTerms,pickupArea,sellerName,isOwner,photoUrl,createdAt`. Dates use ISO 8601. The API returns a display name when available and an ownership flag for the current viewer. Seller emails and account IDs stay private. Catalog IDs are defined in `public/catalog.mjs`; terms are `fall,spring,summer` and types are `sale,trade,free`.
 
