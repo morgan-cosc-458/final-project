@@ -1,8 +1,8 @@
 # Person 4: AI listing assistant
 
-Draft handoff and report contribution, 2026-12-02. Owner: Nasif Ajilore.
+Handoff and report contribution, 2026-12-02. Owner: Nasif Ajilore.
 
-The implementation, automated checks, and local fixture/error browser checks below are complete. The confirmed scope is OpenAI only. OpenAI API billing/configuration, a real provider call followed by review/apply/edit/save, deployment, and Trello completion records remain pending.
+The implementation, automated checks, local fixture/error checks, and live OpenAI browser checks below are complete. The confirmed scope is OpenAI only. Live sale suggestions were reviewed, applied, edited, and saved; a live free-item suggestion correctly returned no price. Hosted deployment and reconciliation of Trello scope/ownership remain pending.
 
 ## Contribution and attribution
 
@@ -94,14 +94,46 @@ The following integrated browser checks were completed on 2026-12-02 using the s
 
 To repeat the numbered checks, use a disposable development database, synthetic accounts, and non-sensitive item details. Start with `npm start`; it loads the optional Git-ignored `.env`, while host-provided variables take precedence. Keep credentials and databases out of Git.
 
+## Browser evidence: live OpenAI
+
+These checks ran on 2026-12-02 against the local server started with `npm start` on port 3104, using the same disposable database, synthetic seller, and item 11. A server-side OpenAI key was configured, `AI_MOCK=0`, and the default model was `gpt-6.1-terra`. An initial provider `429 credit_balance_exhausted` response was resolved after the user added API credits; the successful runs required no code change. These are real provider results, separate from the fixtures above, and do not establish hosted deployment behavior.
+
+8. **Live sale review preserved the current listing.** Submitted details were `Padded wired over-ear headphones. Used for study sessions. Good condition.` OpenAI returned `Padded wired over-ear headphones used for study sessions. Good condition.`, category Electronics, and an estimated $20.00. The form and saved listing remained at $23.00 during review. Evidence: [08-live-openai-review.jpg](screenshots/08-live-openai-review.jpg).
+9. **Apply allowed manual edits without saving.** Applying updated the draft description and price to $20.00. The seller appended `Seller reviewed this listing before posting.` and changed the price to $18.00; the saved listing remained unchanged until Save Changes. Evidence: [09-live-applied-edited-unsaved.jpg](screenshots/09-live-applied-edited-unsaved.jpg).
+10. **Save persisted the seller-reviewed result.** The item detail page showed `Padded wired over-ear headphones used for study sessions. Good condition. Seller reviewed this listing before posting.` and $18.00. Evidence: [10-live-saved-edited-listing.jpg](screenshots/10-live-saved-edited-listing.jpg).
+11. **Live free-item output had a null price and could be discarded.** Details were `Padded wired over-ear headphones. Good condition. Giving away for free.` OpenAI returned `Free padded wired over-ear headphones in good condition.`, Electronics, and `priceCents: null`. The result passed server and client validation, and the review displayed no price. Discard followed by Cancel left the saved sale listing at $18.00. Evidence: [11-live-free-item-no-price.jpg](screenshots/11-live-free-item-no-price.jpg).
+
+## Trello records and scope comparison
+
+Read-only observation of [Bear Marketplace: Scrum Project](https://trello.com/b/aD1mXDIA/bear-marketplace-scrum-project) at **2026-12-02 12:40 UTC**:
+
+| Card | Observed list/status | Assigned members | Due date |
+| --- | --- | --- | --- |
+| [AI Item Description Generator](https://trello.com/c/8ITEC43U/43-ai-item-description-generator) | Product Backlog | Obaloluwa Arulogun | Not set |
+| [AI Price Recommendation](https://trello.com/c/EzkfUMhc/44-ai-price-recommendation) | Product Backlog | Obaloluwa Arulogun | Not set |
+| [User 4: AI Item Description Generator](https://trello.com/c/g6b0C7Ly/10-user-4-ai-item-description-generator) | Sprint Backlog | Obaloluwa Arulogun | Not set |
+| [User 5: AI Price Recommendation](https://trello.com/c/GirvkfAM/11-user-5-ai-price-recommendation) | Sprint Backlog | Obaloluwa Arulogun | Not set |
+| [Plan AI Description and Price Features](https://trello.com/c/QL2BcyqU/17-plan-ai-description-and-price-features) | In Progress | Unassigned | Not set |
+| [DEV/ Test Team: Taniyah, Nasif, Obaloluwa](https://trello.com/c/o0iKhYJt/3-dev-test-team-taniyah-nasif-obaloluwa) | Roles and Responsibilities | Taniyah Payton, Obaloluwa Arulogun, Nasif Ajilore | Not set |
+
+Nasif is the Person 4 owner in the supplied work assignment; the four AI story cards currently name Obaloluwa. This is an ownership discrepancy to reconcile with the team, not a board reassignment. No cards, members, dates, or statuses were changed during this review. The observed backlog lists do not establish completion.
+
+| Acceptance criteria | Current implementation and evidence |
+| --- | --- |
+| Description Sprint criteria 3, 5–8: generate from item details; edit, regenerate or ignore; show errors; post only after confirmation | Implemented. Live OpenAI browser checks verify generation, review/apply/edit/save, and discard. Fixture/error checks verify manual saving after an error; automated tests cover provider parsing and preservation of newer edits. |
+| Description Sprint criteria 1–2 and 4: named description button, title/category prerequisite, suggestion initially in description field | The current combined **Suggest Listing Details** button requires title, condition, and type. It predicts category rather than requiring or sending the selected category in canonical requests. It shows a separate preview and changes the description only after Apply, following the Person 4 review/apply contract. These differ from the card's literal criteria. |
+| Price Sprint criteria 3 and 5–8: recommended price or range; accept or ignore; exclude non-sale pricing; manual entry after failure | Implemented as one estimated sale price. The live run suggested $20.00, Apply filled that price, and the seller edited/saved $18.00. A live free result required a null price; trade was checked with fixtures. Error checks verify manual pricing/saving. Market-price accuracy was not assessed. |
+| Price Sprint criteria 1–2: separate sale-only price button and title/category prerequisite | Price uses the combined suggestion button, available for all listing types; the price output is sale-only. A selected category is not a prerequisite. There is no separate **Get Price Recommendation** action. |
+| Price Product story and Price Sprint criterion 4: similar Bear Marketplace listings, price range, and short reason | Not implemented. The server sends item facts only and does not query comparable listings. The shared contract returns one `priceCents` estimate, with no range or explanation. Sprint criterion 3 permits a single price, but that does not fulfill the broader Product story or the explanation criterion. |
+
+The wider Trello price scope and these interaction differences need an explicit scope decision before the stories can be recorded as fully complete. No comparable-market pricing or explanation claim should appear in the demo/report for this implementation.
+
 ## Pending handoff items
 
-- Complete OpenAI API billing/configuration and confirm the selected model before the live test. No alternate-provider implementation is included.
-- Complete a real OpenAI call and review/apply/edit/save path; record the model and actual result separately from fixtures.
 - Stale pending responses have automated coverage but were not forced through a delayed provider in the browser. The browser checks used a narrow in-app window and exercised Enter activation for suggestion, apply, discard, and cancel; a full keyboard/accessibility audit and hosted mobile-device check are not claimed.
-- Keep the README and example environment configuration aligned if the configured default model or API behavior changes before the live test.
+- Keep the README and example environment configuration aligned if the model or API behavior changes after this verified run.
 - Confirm deployment configuration and hosted behavior with the integration owner. No hosted success or deployment change is claimed here.
-- Associate this contribution with the actual Trello card URLs, owner, deadlines, and completion evidence. No card IDs, dates, or team records have been invented or updated.
+- Reconcile the observed Trello ownership and acceptance-criteria differences above, then record actual agreed ownership, deadlines, and completion evidence. No board writes have been made; all observed due dates are unset.
 - Provide the final screenshots and test results to Person 5 for the shared manual/report. Confirm the final presentation's ownership wording reflects Taniyah's baseline and this subsequent Person 4 contribution.
 
 ## Presentation script (about 60–90 seconds)
@@ -112,4 +144,4 @@ The seller enters a title, condition, and listing type, then selects Suggest Lis
 
 We also handle failure. If suggestions are unavailable, the seller keeps their manual input and can finish posting. An older response cannot overwrite newer edits. Trade and free listings receive no sale price.
 
-Our automated run passed 102 tests. Local browser checks confirmed review, apply, manual edits, saving, and manual posting when AI is unavailable. The suggestion checks used labeled fixtures; real provider verification is still pending.”
+Our automated run passed 102 tests. We also tested real OpenAI suggestions in the local app, edited and saved a sale suggestion, and confirmed that a free-item suggestion had no price. Separate error checks confirmed that manual posting still works when AI is unavailable.”
