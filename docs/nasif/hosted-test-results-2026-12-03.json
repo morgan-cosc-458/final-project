@@ -1,0 +1,44 @@
+{
+  "project": "Bear Marketplace",
+  "owner": "Nasif Ajilore",
+  "date": "2026-12-03",
+  "environment": "Hosted Render application, signed-in user session, browser UI",
+  "base_url": "https://bear-marketplace.onrender.com/",
+  "listing_url": "https://bear-marketplace.onrender.com/item.html?id=27",
+  "listing_title": "DEMO TEST - Mini Fridge",
+  "method": "Actual browser interactions and visible UI comparisons. No production configuration changes, direct API calls, database access, or fabricated provider responses.",
+  "initial_state": {
+    "user_report": "Nasif had already generated and applied a suggestion before handing control over.",
+    "observed": "Create listing form showed Mini Fridge, Like-new yellow retro-style mini fridge., Electronics, Like New, For Sale, $75.00, and the applied-to-draft message. Your items showed 0 items. Semester and photo were unset.",
+    "qualification": "The user's original generate/apply clicks were not observed. Fresh generation and apply were independently exercised below."
+  },
+  "tests": [
+    {"id":"H01","test":"Edit applied draft, create, and reload","result":"PASS","observed":"Changed title to DEMO TEST - Mini Fridge; marked description not available for purchase; changed price $75 to $70; selected Fall; uploaded bundled project demo photo server/demo-photos/01.jpg. Listing created as id 27. Reloaded detail page retained exact edited description, $70, Electronics, Like New, Fall, and photo."},
+    {"id":"H02","test":"Fresh sale AI generation remains a preview","result":"PASS","observed":"Observed Creating suggestion followed by review with description, Electronics, and $80 estimated price. Draft and saved card remained at $70 and retained their existing description; no automatic save."},
+    {"id":"H03","test":"Discard preserves draft","result":"PASS","observed":"Discard removed preview and displayed Suggestion discarded. Your draft is unchanged. Existing form values and saved $70 listing remained unchanged."},
+    {"id":"H04","test":"Manual change while request is pending","result":"PASS","observed":"Observed disabled Creating suggestion button, then changed description while that state was active. Request was canceled, button re-enabled, and status said Your draft changed. Request a fresh suggestion when you are ready. New manual text remained and no stale preview replaced it.","qualification":"Tests client cancellation/preservation through the UI, not provider-side cancellation or billing."},
+    {"id":"H05","test":"Free-item AI price behavior","result":"PASS","observed":"Selected Free & Donate. Fresh result returned description and Dorm furniture category, with No price is suggested for trade or free listings. Price input was hidden. Discard preserved the draft. Saved record remained the original sale listing."},
+    {"id":"H06","test":"Trade suggestion and apply","result":"PASS","observed":"Selected For Trade, entered Demo only: a desk lamp. Fresh result returned description and Electronics with no price. Apply changed description while keeping trade type and exact trade terms. Saved card remained For sale / $70. Cancel and reopen restored the original saved sale values."},
+    {"id":"H07","test":"Required title validation","result":"PASS","observed":"Cleared title and clicked Suggest Listing Details. UI displayed Enter an item title of up to 100 characters first. and focused title. Other draft fields remained intact. Restored title before continuing."},
+    {"id":"H08","test":"Fresh sale apply, edit, save, and reload","result":"PASS","observed":"Fresh sale preview returned description, Electronics, and $100 estimate. Apply filled draft price $100 and suggested description without changing saved $70 card. Manually edited description and price to $68, saved, opened detail page, and reloaded. Exact edited description and $68 persisted."},
+    {"id":"H09","test":"Manual save without requesting AI","result":"PASS","observed":"Reopened saved listing, added Manual update also saved without requesting AI. to its description, and saved without requesting a suggestion. Reloaded detail page retained that text, $68, other fields, and existing photo."}
+  ],
+  "final_state": {
+    "listing_id":27,
+    "type":"sale",
+    "price":"68.00",
+    "description":"Demo test listing, not available for purchase. Like-new yellow retro-style mini fridge. Seller reviewed and edited the hosted AI suggestion. Manual update also saved without requesting AI. Photo is a sample from the project.",
+    "photo":"Bundled sample photo, explicitly described as a project sample; not a photo of the described yellow item.",
+    "cleanup":"Listing left in Nasif's account as clearly labeled test evidence. No listing deletion performed. Free and trade drafts were canceled rather than published.",
+    "browser":"Left open on saved item detail page."
+  },
+  "screenshots":"Key applied-draft, saved detail, and free-preview screenshots were displayed in the chat. No separate local screenshot files were exported in this run.",
+  "limitations":[
+    "No provider outage or missing-key failure occurred naturally; production credentials were not changed to force one. Existing local error-path evidence remains separate.",
+    "No hosting restart, cross-account authorization, full mobile-device/accessibility audit, payments, messaging, or whole-product certification was performed in Nasif's focused AI assistant test.",
+    "AI price estimates varied ($80 then $100); market-value accuracy was not assessed. Review/edit controls worked.",
+    "Provider success was observed through the hosted application's non-fixture review UI; provider billing/logs were not independently inspected.",
+    "Trello and presentation were not edited. Existing broader pricing promises still need scope reconciliation."
+  ],
+  "verdict":"All nine exercised hosted AI and save-path checks passed; no application defect encountered in this run."
+}

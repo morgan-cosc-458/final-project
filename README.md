@@ -37,7 +37,7 @@ Editing a draft invalidates a pending or reviewed suggestion so an older respons
 
 For a deterministic local demo, set `AI_MOCK=1` in the development server environment. The preview explicitly labels the response as a fixture that did not call OpenAI. Production ignores this flag. Fixture results and automated test responses are not evidence of a successful live provider call.
 
-Current browser requests send only the title, condition, listing type, and first 1,500 characters of the description. The legacy request format can also include a category. Identity, photos, contact information, and database records are not included automatically. Common email and phone-like patterns are redacted, but pattern matching cannot detect every form of personal information. Keep personal information out of item fields. See the [Person 4 handoff](docs/person4/HANDOFF.md) for implementation details, test evidence, and pending manual checks.
+Current browser requests send only the title, condition, listing type, and first 1,500 characters of the description. The legacy request format can also include a category. Identity, photos, contact information, and database records are not included automatically. Common email and phone-like patterns are redacted, but pattern matching cannot detect every form of personal information. Keep personal information out of item fields. See the [Nasif's AI assistant handoff](docs/nasif/HANDOFF.md) for implementation details, completed local and hosted test evidence, and remaining team follow-up.
 
 ## Configuration and deployment
 
