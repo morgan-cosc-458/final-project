@@ -188,7 +188,7 @@ function card(listing) {
       tags,
       el('div', { className: 'card-meta' }, pickup, time),
       el('div', { className: 'card-contact' },
-        el('span', { textContent: listing.sellerName || 'Morgan seller' }),
+        el('span', { textContent: listing.sellerName || 'Marketplace seller' }),
         ...(listing.isOwner ? [el('a', { href: '/seller.html?edit=' + listing.id, textContent: 'Edit listing' })] : [el('a', {
           href: '/messages.html?listing=' + listing.id,
           textContent: 'Message seller'

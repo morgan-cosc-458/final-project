@@ -33,9 +33,9 @@ export async function account({ req, res, url, user, db, json, reply }) {
         name, bio, photo?.bytes ?? null, photo?.mime ?? null, user.id);
     }
   } else if (req.method !== 'GET') return false;
-  const row = await db.get('SELECT display_name, bio, avatar IS NOT NULL AS has_avatar FROM users WHERE id = ?', user.id);
+  const row = await db.get('SELECT display_name, bio, avatar IS NOT NULL AS has_avatar, password_hash IS NOT NULL AS has_password FROM users WHERE id = ?', user.id);
   reply(200, { profile: {
-    email: user.email, name: row.display_name ?? '', bio: row.bio,
+    hasPassword: Boolean(row.has_password), email: user.email, name: row.display_name ?? '', bio: row.bio,
     photoUrl: row.has_avatar ? '/api/account/avatar' : null
   } });
   return true;

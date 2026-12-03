@@ -9,12 +9,9 @@ import { handleListingWrites } from '../server/listing-writes.mjs';
 
 async function startTestApp(t) {
   const db = openDatabase(':memory:');
-  let code;
 
   const app = createApp({
-    db,
-    secret: 'test-secret',
-    sendCode: async (_email, value) => { code = value; }
+    db
   }).listen(0, '127.0.0.1');
 
   await once(app, 'listening');
@@ -27,19 +24,13 @@ async function startTestApp(t) {
   const base = `http://127.0.0.1:${app.address().port}`;
 
   async function signIn(email) {
-    await fetch(base + '/api/auth/request-code', {
+    const response = await fetch(base + '/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
+      body: JSON.stringify({ email, password: 'fixture-password' })
     });
 
-    const response = await fetch(base + '/api/auth/verify-code', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, code })
-    });
-
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 201);
     return response.headers.get('set-cookie').split(';')[0];
   }
 

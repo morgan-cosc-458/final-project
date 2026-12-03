@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { createHash, randomBytes } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp } from '../server.mjs';
 import { connectPostgres, databaseUrlFromEnv, postgresStore } from '../server/data-store.mjs';
@@ -34,8 +35,7 @@ test('PostgreSQL imports marketplace data and serves the same protected CRUD and
   assert.deepEqual(await importSnapshot(store, snapshot), { users: 2, listings: 1, conversations: 1, messages: 1 });
   await assert.rejects(importSnapshot(store, snapshot), /completed SQLite import/);
 
-  let code;
-  const app = createApp({ db: store, secret: 'postgres-test', sendCode: async (_, value) => { code = value; } })
+  const app = createApp({ db: store })
     .listen(0, '127.0.0.1');
   await once(app, 'listening');
   t.after(() => new Promise(resolve => app.close(resolve)));
@@ -45,17 +45,22 @@ test('PostgreSQL imports marketplace data and serves the same protected CRUD and
     body: data === undefined ? undefined : JSON.stringify(data)
   });
 
-  async function login(email) {
-    const sent = await api('/api/auth/request-code', { method: 'POST', data: { email } });
-    assert.equal(sent.status, 200);
-    const verified = await api('/api/auth/verify-code', { method: 'POST', data: { email, code } });
-    assert.equal(verified.status, 200);
-    return verified.headers.get('set-cookie').split(';')[0];
+  const password = 'fixture-password';
+  async function loginLegacy(id, email) {
+    const token = randomBytes(32).toString('hex');
+    await store.run('INSERT INTO sessions VALUES (?, ?, ?)', createHash('sha256').update(token).digest('hex'), id, 2_000_000_000);
+    const cookie = 'bear_session=' + token;
+    assert.equal((await api('/api/auth/set-password', { method: 'POST', cookie, data: { password } })).status, 200);
+    const response = await api('/api/auth/login', { method: 'POST', data: { email, password } });
+    assert.equal(response.status, 200);
+    return response.headers.get('set-cookie').split(';')[0];
   }
 
-  const buyer = await login('buyer@morgan.edu');
-  const seller = await login('seller@morgan.edu');
-  const third = await login('third@morgan.edu');
+  const buyer = await loginLegacy(8, 'buyer@morgan.edu');
+  const seller = await loginLegacy(12, 'seller@morgan.edu');
+  const registered = await api('/api/auth/register', { method: 'POST', data: { email: 'third@example.com', password } });
+  assert.equal(registered.status, 201);
+  const third = registered.headers.get('set-cookie').split(';')[0];
   assert.equal((await api('/api/listings/31/photo')).status, 401);
   const feed = await api('/api/listings?q=lamp&term=fall', { cookie: buyer });
   assert.equal((await feed.json()).listings[0].sellerName, 'Demo Seller');

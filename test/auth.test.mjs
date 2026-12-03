@@ -4,13 +4,10 @@ import { once } from 'node:events';
 import { createApp } from '../server.mjs';
 import { openDatabase } from '../server/db.mjs';
 
-test('HTTP email sign-in gates protected endpoints and revokes sessions', async (t) => {
+test('HTTP password authentication gates protected endpoints and revokes sessions', async (t) => {
   const db = openDatabase(':memory:');
-  let time = 10000;
-  let code;
   const app = createApp({
-    db, secret: 'test-secret', now: () => time,
-    sendCode: async (_email, value) => { code = value; },
+    db,
     features: [({ url, reply, user }) => {
       if (url.pathname !== '/api/test') return false;
       reply(200, { email: user.email });
@@ -23,30 +20,29 @@ test('HTTP email sign-in gates protected endpoints and revokes sessions', async 
     db.close();
   });
   const base = 'http://127.0.0.1:' + app.address().port;
-  const email = 'Demo@morgan.edu';
+  const email = 'Demo@example.com';
+  const password = 'fixture-password';
   const post = (path, body, headers = {}) => fetch(base + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body)
   });
   assert.equal((await fetch(base)).status, 200);
   assert.equal((await fetch(base + '/api/test')).status, 401);
-  for (const invalid of ['user@gmail.com', 'user@notmorgan.edu', 'user@morgan.edu.example.com']) {
-    assert.equal((await post('/api/auth/request-code', { email: invalid })).status, 400);
-  }
-  assert.equal((await post('/api/auth/request-code', { email })).status, 200);
-  assert.equal((await post('/api/auth/request-code', { email })).status, 429);
-  const wrongCode = code === '000000' ? '000001' : '000000';
-  assert.equal((await post('/api/auth/verify-code', { email, code: wrongCode })).status, 400);
-  time += 601;
-  assert.equal((await post('/api/auth/verify-code', { email, code })).status, 400);
-  assert.equal((await post('/api/auth/request-code', { email })).status, 200);
-  const verified = await post('/api/auth/verify-code', { email, code });
-  assert.equal(verified.status, 200);
-  const setCookie = verified.headers.get('set-cookie');
+  assert.equal((await post('/api/auth/register', { email: 'invalid', password })).status, 400);
+  assert.equal((await post('/api/auth/register', { email, password: 'short' })).status, 400);
+  const registered = await post('/api/auth/register', { email, password });
+  assert.equal(registered.status, 201);
+  const setCookie = registered.headers.get('set-cookie');
   assert.match(setCookie, /HttpOnly; SameSite=Lax/);
   const cookie = setCookie.split(';')[0];
-  assert.equal((await post('/api/auth/verify-code', { email, code })).status, 400);
+  assert.equal((await post('/api/auth/register', { email, password })).status, 409);
+  assert.equal((await post('/api/auth/login', { email, password: 'wrong-password' })).status, 401);
+  assert.equal((await post('/api/auth/login', { email, password })).status, 200);
+  assert.equal((await post('/api/auth/set-password', { password }, { cookie })).status, 409);
+  const hash = db.prepare('SELECT password_hash FROM users WHERE email = ?').get('demo@example.com').password_hash;
+  assert.match(hash, /^[a-f0-9]{32}:[a-f0-9]{128}$/);
+  assert.equal((await post('/api/auth/request-code', { email })).status, 401);
   assert.deepEqual(await (await fetch(base + '/api/session', { headers: { cookie } })).json(), { verified: true });
-  assert.deepEqual(await (await fetch(base + '/api/test', { headers: { cookie } })).json(), { email: 'demo@morgan.edu' });
+  assert.deepEqual(await (await fetch(base + '/api/test', { headers: { cookie } })).json(), { email: 'demo@example.com' });
   assert.equal((await post('/api/auth/logout', {}, { cookie })).status, 200);
   assert.equal((await fetch(base + '/api/test', { headers: { cookie } })).status, 401);
 });

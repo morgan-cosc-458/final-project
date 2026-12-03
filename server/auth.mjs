@@ -1,19 +1,20 @@
 import { asDataStore } from './data-store.mjs';
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 
-const cookieName = 'bear_session';
+const derive = promisify(scrypt);
 const sessionLifetime = 8 * 60 * 60;
-const codeLifetime = 10 * 60;
-const resendDelay = 60;
-const maxAttempts = 5;
-const deliveryWindow = 10 * 60;
-const deliveryLimit = 30;
+const scryptOptions = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 
-export function normalizeMorganEmail(value) {
+export function normalizeEmail(value) {
   if (typeof value !== 'string') return null;
   const email = value.trim().toLowerCase();
-  return email.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@morgan\.edu$/.test(email)
+  return email.length <= 254 && /^[^@\s]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(email)
     ? email : null;
+}
+
+function validPassword(value) {
+  return typeof value === 'string' && value.length >= 12 && Buffer.byteLength(value) <= 256;
 }
 
 function tokenDigest(token) {
@@ -24,93 +25,101 @@ function readToken(req) {
   return req.headers.cookie?.match(/(?:^|;\s*)bear_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 }
 
-class RejectedRequest extends Error {
-  constructor(response) { super(); this.response = response; }
-}
-
-export function createAuth({ db, secret, sendCode, secure, now = () => Math.floor(Date.now() / 1000) }) {
+export function createAuth({ db, secure, now = () => Math.floor(Date.now() / 1000) }) {
   db = asDataStore(db);
-  const codeDigest = (email, code) => createHmac('sha256', secret).update(email + ':' + code).digest('hex');
   const cookie = (token, age) =>
-    `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? '; Secure' : ''}`;
+    `bear_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? '; Secure' : ''}`;
+  const attempts = new Map();
+  let windowEnd = 0;
+  let pending = 0;
+
+  async function withPasswordLimit(req, work) {
+    const time = now();
+    if (windowEnd <= time) {
+      attempts.clear();
+      windowEnd = time + 60;
+    }
+    const ip = secure ? req.headers['x-forwarded-for']?.split(',').at(-1)?.trim() : req.socket.remoteAddress;
+    const key = ip || req.socket.remoteAddress;
+    const count = attempts.get(key) || 0;
+    if (count >= 12 || pending >= 4 || (!count && attempts.size >= 2048)) {
+      return [429, { error: 'Too many attempts. Try again in a minute.' }];
+    }
+    attempts.set(key, count + 1);
+    pending++;
+    try {
+      return await work();
+    } finally {
+      pending--;
+    }
+  }
+
+  async function startSession(tx, userId, status) {
+    const token = randomBytes(32).toString('hex');
+    const time = now();
+    await tx.run('DELETE FROM sessions WHERE expires_at <= ?', time);
+    await tx.run('INSERT INTO sessions VALUES (?, ?, ?)', tokenDigest(token), userId, time + sessionLifetime);
+    return [status, { verified: true }, cookie(token, sessionLifetime)];
+  }
+
+  async function user(req) {
+    const token = readToken(req);
+    if (!token) return null;
+    return await db.get(`
+      SELECT users.id, users.email FROM sessions JOIN users ON users.id = sessions.user_id
+      WHERE sessions.digest = ? AND sessions.expires_at > ?
+    `, tokenDigest(token), now()) ?? null;
+  }
 
   return {
-    async user(req) {
-      const token = readToken(req);
-      if (!token) return null;
-      return await db.get(`
-        SELECT users.id, users.email FROM sessions JOIN users ON users.id = sessions.user_id
-        WHERE sessions.digest = ? AND sessions.expires_at > ?
-      `, tokenDigest(token), now()) ?? null;
-    },
+    user,
 
-    async request(body) {
-      const email = normalizeMorganEmail(body?.email);
-      if (!email) return [400, { error: 'Enter a valid @morgan.edu email address.' }];
-      const time = now();
-      const code = String(randomInt(1_000_000)).padStart(6, '0');
-      const digest = codeDigest(email, code);
-      try {
-        await db.transaction(async tx => {
-          await tx.run('DELETE FROM email_codes WHERE expires_at <= ?', time);
-          const change = await tx.run(`
-            INSERT INTO email_codes VALUES (?, ?, ?, ?, 0)
-            ON CONFLICT(email) DO UPDATE SET digest=excluded.digest, expires_at=excluded.expires_at,
-              sent_at=excluded.sent_at, attempts=0 WHERE email_codes.sent_at <= ?
-          `, email, digest, time + codeLifetime, time, time - resendDelay);
-          if (!change.changes) {
-            throw new RejectedRequest([429, { error: 'Wait one minute before requesting another code.' }]);
-          }
-          const budget = await tx.run(`
-            INSERT INTO email_delivery_budget VALUES (1, ?, 1)
-            ON CONFLICT(id) DO UPDATE SET
-              window_start = CASE WHEN email_delivery_budget.window_start <= ? THEN excluded.window_start ELSE email_delivery_budget.window_start END,
-              attempts = CASE WHEN email_delivery_budget.window_start <= ? THEN 1 ELSE email_delivery_budget.attempts + 1 END
-            WHERE email_delivery_budget.window_start <= ? OR email_delivery_budget.attempts < ?
-          `, time, time - deliveryWindow, time - deliveryWindow, time - deliveryWindow, deliveryLimit);
-          if (!budget.changes) {
-            throw new RejectedRequest([429, { error: 'Too many sign-in codes were requested. Try again in a few minutes.' }]);
-          }
+    async register(req, body) {
+      const email = normalizeEmail(body?.email);
+      if (!email || !validPassword(body?.password)) {
+        return [400, { error: 'Enter a valid email and a password with at least 12 characters (256 bytes max).' }];
+      }
+      return withPasswordLimit(req, async () => {
+        const salt = randomBytes(16).toString('hex');
+        const digest = await derive(body.password, salt, 64, scryptOptions);
+        return db.transaction(async tx => {
+          const account = await tx.get(`
+            INSERT INTO users(email, verified_at, password_hash) VALUES (?, ?, ?)
+            ON CONFLICT(email) DO NOTHING RETURNING id
+          `, email, now(), salt + ':' + digest.toString('hex'));
+          return account
+            ? startSession(tx, account.id, 201)
+            : [409, { error: 'This email already has an account. Sign in or use a different email.' }];
         });
-      } catch (error) {
-        if (error instanceof RejectedRequest) return error.response;
-        throw error;
-      }
-      try {
-        await sendCode(email, code);
-      } catch {
-        await db.run('DELETE FROM email_codes WHERE email = ? AND digest = ?', email, digest);
-        return [503, { error: 'Email delivery is unavailable. Try again shortly.' }];
-      }
-      return [200, { sent: true }];
+      });
     },
 
-    async verify(body) {
-      const email = normalizeMorganEmail(body?.email);
-      const code = body?.code;
-      const error = [400, { error: 'This code is invalid or expired. Request a new code if needed.' }];
-      if (!email || typeof code !== 'string' || !/^\d{6}$/.test(code)) return error;
-      const time = now();
-      const saved = await db.get('SELECT * FROM email_codes WHERE email = ?', email);
-      if (!saved || saved.expires_at <= time || saved.attempts >= maxAttempts) return error;
-      if (!timingSafeEqual(Buffer.from(saved.digest), Buffer.from(codeDigest(email, code)))) {
-        await db.run('UPDATE email_codes SET attempts = attempts + 1 WHERE email = ? AND digest = ?', email, saved.digest);
-        return error;
-      }
-      const token = randomBytes(32).toString('hex');
-      const verified = await db.transaction(async tx => {
-        const deleted = await tx.run('DELETE FROM email_codes WHERE email = ? AND digest = ? AND attempts < ? AND expires_at > ?',
-          email, saved.digest, maxAttempts, now());
-        if (!deleted.changes) return false;
-        const user = await tx.get(`
-          INSERT INTO users(email, verified_at) VALUES (?, ?)
-          ON CONFLICT(email) DO UPDATE SET verified_at=excluded.verified_at RETURNING id
-        `, email, time);
-        await tx.run('DELETE FROM sessions WHERE expires_at <= ?', time);
-        await tx.run('INSERT INTO sessions VALUES (?, ?, ?)', tokenDigest(token), user.id, time + sessionLifetime);
-        return true;
+    async login(req, body) {
+      const email = normalizeEmail(body?.email);
+      const rejected = [401, { error: 'Email or password is incorrect.' }];
+      if (!email || !validPassword(body?.password)) return rejected;
+      return withPasswordLimit(req, async () => {
+        const account = await db.get('SELECT id, password_hash FROM users WHERE email = ?', email);
+        const [salt, expected] = account?.password_hash?.split(':') || ['0'.repeat(32), '0'.repeat(128)];
+        const digest = await derive(body.password, salt, 64, scryptOptions);
+        if (!timingSafeEqual(digest, Buffer.from(expected, 'hex')) || !account?.password_hash) return rejected;
+        return db.transaction(tx => startSession(tx, account.id, 200));
       });
-      return verified ? [200, { verified: true }, cookie(token, sessionLifetime)] : error;
+    },
+
+    async setPassword(req, body) {
+      const account = await user(req);
+      if (!account) return [401, { error: 'Sign in to continue.' }];
+      if (!validPassword(body?.password)) return [400, { error: 'Use a password with at least 12 characters (256 bytes max).' }];
+      return withPasswordLimit(req, async () => {
+        const salt = randomBytes(16).toString('hex');
+        const digest = await derive(body.password, salt, 64, scryptOptions);
+        const change = await db.run(
+          'UPDATE users SET password_hash = ? WHERE id = ? AND password_hash IS NULL',
+          salt + ':' + digest.toString('hex'), account.id
+        );
+        return change.changes ? [200, { saved: true }] : [409, { error: 'This account already has a password.' }];
+      });
     },
 
     async logout(req) {

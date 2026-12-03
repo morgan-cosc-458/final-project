@@ -13,25 +13,16 @@
 <main class="page auth-page">
 <section class="panel auth-panel" aria-labelledby="auth-title">
   <h1 id="auth-title">Sign in</h1>
-  <p id="intro">Sign in with your Morgan email to browse and post listings.</p>
-  <form id="request">
-    <label for="email">Morgan email</label>
-    <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@morgan.edu"
-      pattern="[^@]+@[mM][oO][rR][gG][aA][nN]\.[eE][dD][uU]" title="Use your @morgan.edu email address." required>
-    <button class="btn btn-primary">Send sign-in code</button>
-    <button class="btn btn-quiet" id="use-existing-code" type="button">I already have a code</button>
+  <p id="intro">Sign in to browse and post listings.</p>
+  <form id="credentials">
+    <label for="email">Email</label>
+    <input class="input" id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+    <label for="password">Password</label>
+    <input class="input" id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+    <p id="password-hint" hidden>Use at least 12 characters.</p>
+    <button class="btn btn-primary" id="submit-auth">Sign in</button>
+    <button class="btn btn-quiet" id="switch-auth" type="button">Create account</button>
   </form>
-  <form id="verify" hidden>
-    <label for="code">Six-digit code</label>
-    <input class="input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required>
-    <button class="btn btn-primary">Verify and sign in</button>
-    <div class="auth-actions">
-      <a href="https://mail.morgan.edu/" target="_blank" rel="noopener">Open Morgan Mail</a>
-      <button type="button" id="change-email" class="btn btn-quiet">Change email</button>
-    </div>
-  </form>
-  <p><a id="browse" href="/marketplace.html" hidden>Browse the marketplace &rarr;</a></p>
-  <button class="btn btn-quiet" id="logout" hidden>Sign out</button>
   <p id="message" role="status"></p>
 </section>
 </main>

@@ -406,7 +406,7 @@ async function startDashboard() {
 
     if (!session.verified) {
       showMessage(
-        'Please sign in with your Morgan email to manage listings.',
+        'Please sign in to manage listings.',
         true
       );
 

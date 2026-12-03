@@ -1,5 +1,5 @@
 import { categories, conditions, listingTypes } from '../public/catalog.mjs';
-import { normalizeMorganEmail } from './auth.mjs';
+import { normalizeEmail } from './auth.mjs';
 
 const defaultModel = 'gpt-6.1-terra';
 const windowMs = 60_000;
@@ -207,8 +207,8 @@ export function createAiFeature({ env = {}, fetchImpl = fetch, clock = Date.now,
 
   return async function suggest({ req, url, user, json, reply }) {
     if (req.method !== 'POST' || url.pathname !== '/api/ai/suggest') return false;
-    if (!user?.id || !normalizeMorganEmail(user.email)) {
-      reply(401, { error: 'Verify your Morgan email to continue.' });
+    if (!user?.id || !normalizeEmail(user.email)) {
+      reply(401, { error: 'Sign in to continue.' });
       return true;
     }
     const draft = readDraft(await json(8192));

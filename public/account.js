@@ -3,6 +3,7 @@ import { avatar } from '/avatar.mjs';
 
 mountNav('account');
 const form = document.querySelector('#profile-form');
+const passwordForm = document.querySelector('#legacy-password-form');
 const name = document.querySelector('#profile-name');
 const bio = document.querySelector('#profile-bio');
 const email = document.querySelector('#profile-email');
@@ -41,6 +42,7 @@ function populate(profile) {
   bio.value = profile.bio;
   email.value = profile.email;
   savedPhoto = profile.photoUrl;
+  passwordForm.hidden = profile.hasPassword;
   countBio();
   renderPhoto();
 }
@@ -115,3 +117,26 @@ request().then(profile => {
   form.hidden = false;
   announce('');
 }).catch(error => announce(error.message || 'Could not load your profile.', true));
+
+passwordForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const password = document.querySelector('#legacy-password');
+  const submit = passwordForm.querySelector('button');
+  const result = document.querySelector('#legacy-password-status');
+  submit.disabled = true;
+  try {
+    const response = await fetch('/api/auth/set-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: password.value })
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+    passwordForm.reset();
+    passwordForm.hidden = true;
+    announce('Your password has been saved.');
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});

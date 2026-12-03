@@ -37,11 +37,19 @@
         <p class="profile-hint" id="bio-hint">Visible to people you message. <span id="bio-count">0 / 300</span></p>
       </div>
       <div class="field">
-        <label for="profile-email">Verified Morgan email</label>
+        <label for="profile-email">Account email</label>
         <input id="profile-email" class="input" type="email" readonly>
         <p class="profile-hint">Visible only to you.</p>
       </div>
       <button class="btn btn-primary" type="submit">Save profile</button>
+    </form>
+    <form id="legacy-password-form" class="panel auth-panel" hidden>
+      <h2>Set a password</h2>
+      <p>Set a password before signing out to keep access to your existing account.</p>
+      <label for="legacy-password">New password</label>
+      <input id="legacy-password" class="input" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+      <button class="btn btn-primary" type="submit">Save password</button>
+      <p id="legacy-password-status" role="status"></p>
     </form>
   </main>
 </div>

@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { createAuth } from '../server/auth.mjs';
 import { openDatabase } from '../server/db.mjs';
 
 test('seed data survives reopening SQLite and seeding again', (t) => {
@@ -28,24 +27,6 @@ test('seed data survives reopening SQLite and seeding again', (t) => {
     WHERE display_name IS NOT NULL AND photo_mime = 'image/jpeg' AND length(photo) > 1000`).get().count, 25);
   assert.throws(() => db.exec("UPDATE listings SET price_cents = NULL WHERE type = 'sale'"), /constraint/i);
   assert.throws(() => db.exec('UPDATE listings SET seller_id = -1'), /foreign key/i);
-});
-
-test('delivery budget survives reinitializing authentication and resets after its window', async (t) => {
-  const db = openDatabase(':memory:');
-  t.after(() => db.close());
-  let time = 10000;
-  let delivered = 0;
-  const options = { db, secret: 'test-secret', sendCode: async () => { delivered++; }, now: () => time };
-  const auth = createAuth(options);
-  for (let i = 0; i < 30; i++) {
-    assert.equal((await auth.request({ email: 'user' + i + '@morgan.edu' }))[0], 200);
-  }
-  const restarted = createAuth(options);
-  assert.equal((await restarted.request({ email: 'new@morgan.edu' }))[0], 429);
-  assert.equal(delivered, 30);
-  time += 600;
-  assert.equal((await restarted.request({ email: 'new@morgan.edu' }))[0], 200);
-  assert.equal(delivered, 31);
 });
 
 test('upgrading version 3 preserves listing IDs, photos, accounts, sessions, and message links', t => {
@@ -78,7 +59,7 @@ test('upgrading version 3 preserves listing IDs, photos, accounts, sessions, and
 
   let db = openDatabase(path);
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 6);
     assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(snapshot(db), before);
@@ -110,7 +91,7 @@ test('upgrading version 3 preserves listing IDs, photos, accounts, sessions, and
 test('fresh databases use version 5 and never recycle the last allocated listing ID', t => {
   const db = openDatabase(':memory:');
   t.after(() => db.close());
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 6);
   db.exec("INSERT INTO users(id,email,verified_at) VALUES (1,'fresh@morgan.edu',10)");
   const insert = db.prepare(
     "INSERT INTO listings(seller_id,title,description,category,condition,term,type,photo,photo_mime) " +

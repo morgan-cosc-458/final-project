@@ -1,6 +1,6 @@
 # Bear Marketplace
 
-COSC 458 marketplace for verified Morgan State email users. The application uses Node.js 24, PostgreSQL or SQLite, HTML, CSS, and JavaScript.
+COSC 458 marketplace for buying, selling, trading, and giving away campus items. The application uses Node.js 24, PostgreSQL or SQLite, HTML, CSS, and JavaScript.
 
 ## Run locally
 
@@ -15,7 +15,9 @@ npm start
 
 `npm start` loads the optional, Git-ignored `.env` file. Environment variables already supplied by the host take precedence over values in that file.
 
-The optional seed loads 25 fictional listings and bundled demo photos into the configured development database. Use a fresh local database for repeatable demos. Seeding is disabled in production. Open http://127.0.0.1:3000 and request a code for a synthetic `@morgan.edu` address. With `LOCAL_EMAIL_CODES=1` on loopback in development, read the code from the server terminal and enter it on the sign-in page. Never use terminal code delivery on a shared or hosted instance.
+The optional seed loads 25 fictional listings and bundled demo photos into the configured development database. Use a fresh local database for repeatable demos. Seeding is disabled in production. Open http://127.0.0.1:3000 and select **Create account**. Use any valid email address and a password of at least 12 characters. The app does not send or verify email.
+
+Existing accounts keep their data. A user with an active session from the email-code release can set a password in **My account** before signing out. An expired legacy session cannot claim its old account through registration. For the demo, use a different email to create a new account. This release has no automated password reset.
 
 ## Use the marketplace
 
@@ -44,21 +46,18 @@ Current browser requests send only the title, condition, listing type, and first
 | `HOST`, `PORT` | Listen address and port. Defaults to loopback and port 3000. |
 | `DATABASE_URL` | Server-only Supabase PostgreSQL URL. |
 | `DB_PATH` | SQLite database path. Defaults to `data/bear.sqlite`. |
-| `NODE_ENV` | Set to `production` for secure session cookies and to disable development email codes, mock AI, and seeding. |
-| `LOCAL_EMAIL_CODES` | Enables console delivery on loopback in development when set to `1`. |
-| `AUTH_SECRET` | Server auth secret. Production requires at least 32 characters. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Resend credentials and verified sender for real email delivery. |
+| `NODE_ENV` | Set to `production` for secure session cookies and to disable mock AI and seeding. |
 | `AI_MOCK` | Set to `1` for explicitly labeled development fixtures. Ignored in production. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Server-only OpenAI Responses configuration. API billing is required for live requests; the current default model is `gpt-6.1-terra`. |
 
-For production, use Node.js 24 and run `node server.mjs` with environment variables supplied by the host. Set `HOST=0.0.0.0` when the host requires it, terminate HTTPS at a trusted proxy, and preserve the public Host header for origin validation. Use Supabase for cloud deployment, or store SQLite and its WAL files on a writable persistent volume. Back up the database and verify real email delivery and persistence across restart before sharing the deployment.
+For production, use Node.js 24 and run `node server.mjs` with environment variables supplied by the host. Set `HOST=0.0.0.0` when the host requires it, terminate HTTPS at a trusted proxy, and preserve the public Host header for origin validation. Use Supabase for cloud deployment, or store SQLite and its WAL files on a writable persistent volume. Back up the database and verify password sign-in and persistence across restart before sharing the deployment.
 
 ## Supabase PostgreSQL
 
 Install packages with `pnpm install --frozen-lockfile`. The server uses
 PostgreSQL when `DATABASE_URL` is set, and SQLite for local development
 when it is unset. Supabase supplies the database only. The Node app still
-serves the frontend, API, and Resend email-code flow.
+serves the frontend, API, and email and password sign-in.
 
 1. In Supabase, create a project and copy its **Session pooler** PostgreSQL
    connection string from **Connect**. Replace the password placeholder and
@@ -74,8 +73,7 @@ serves the frontend, API, and Resend email-code flow.
    The import creates the private `bear_marketplace` schema and verifies
    the copied row counts before committing. It preserves IDs, account emails,
    listing photos, conversations, and messages. It rejects repeat imports and
-   targets that already contain marketplace records. Existing codes and
-   sessions expire at cutover; users sign in again using a new code.
+   targets that already contain marketplace records. Active sessions are not copied by the importer. Password accounts can sign in again with their existing password.
 3. Start with `npm start`. The app checks the cloud
    schema before serving requests. Keep a copy of the SQLite source until the
    hosted sign-in, listing CRUD, photos, and messages have been verified.
@@ -88,8 +86,8 @@ PostgreSQL; a live Supabase connectivity check still requires project credential
 ## Deploy on Render
 
 Create a Render Blueprint from the repository's `main` branch. The included
-`render.yaml` defines a free Node web service and generates `AUTH_SECRET`.
-Enter `DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM` when prompted.
+`render.yaml` defines a free Node web service.
+Enter `DATABASE_URL` when prompted. The server runs the account migration on startup.
 Use the imported Supabase database as the data source. The application
 does not need a local disk in this deployment.
 
@@ -107,8 +105,9 @@ as a separate secret environment variable. The server URL-encodes it.
 | Route | Contract |
 | --- | --- |
 | `GET /api/session` | Returns `{verified}`. |
-| `POST /api/auth/request-code` | Accepts `{email}`. Codes expire in ten minutes, with five guesses, a one-minute resend interval, and a persistent shared delivery budget. |
-| `POST /api/auth/verify-code` | Accepts `{email,code}` and establishes an eight-hour session. |
+| `POST /api/auth/register` | Accepts `{email,password}`, creates an account, and establishes an eight-hour session. |
+| `POST /api/auth/login` | Accepts `{email,password}` and establishes an eight-hour session. |
+| `POST /api/auth/set-password` | Lets an already signed-in legacy user set their initial password. |
 | `POST /api/auth/logout` | Revokes the session and clears the cookie. |
 | `GET /api/listings` | Returns `{listings}` and supports `q`, `category`, `term`, `type`, and `mine=1`. |
 | `GET /api/listings/:id` | Returns `{listing}`. Missing listings return 404. |

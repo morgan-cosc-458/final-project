@@ -1,18 +1,16 @@
 import { createServer } from 'node:http';
-import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { asDataStore, connectPostgres, databaseUrlFromEnv } from './server/data-store.mjs';
 import { openDatabase } from './server/db.mjs';
 import { createAuth } from './server/auth.mjs';
-import { makeEmailSender } from './server/email.mjs';
 import { handleListingWrites } from './server/listing-writes.mjs';
 import { listingReads } from './server/listing-reads.mjs';
 
 import { createAiFeature } from './server/ai.mjs';
 import { account } from './server/account.mjs';
-import { ensureProfileSchema } from './server/profile-schema.mjs';
+import { ensurePasswordSchema, ensureProfileSchema } from './server/profile-schema.mjs';
 import { messaging } from './server/messages.mjs';
 
 const assets = new Map([
@@ -66,9 +64,9 @@ async function json(req, limit = 1_500_000) {
   }
 }
 
-export function createApp({ db, secret, sendCode, secure = false, now, ai = {}, features = [listingReads, handleListingWrites, messaging, account, createAiFeature(ai)] }) {
+export function createApp({ db, secure = false, now, ai = {}, features = [listingReads, handleListingWrites, messaging, account, createAiFeature(ai)] }) {
   db = asDataStore(db);
-  const auth = createAuth({ db, secret, sendCode, secure, now });
+  const auth = createAuth({ db, secure, now });
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
@@ -88,13 +86,14 @@ export function createApp({ db, secret, sendCode, secure = false, now, ai = {}, 
         return reply(res, 200, { verified: Boolean(await auth.user(req)) });
       }
       if (req.method === 'POST') {
-        if (pathname === '/api/auth/request-code') return reply(res, ...await auth.request(await json(req)));
-        if (pathname === '/api/auth/verify-code') return reply(res, ...await auth.verify(await json(req)));
+        if (pathname === '/api/auth/register') return reply(res, ...await auth.register(req, await json(req, 4096)));
+        if (pathname === '/api/auth/login') return reply(res, ...await auth.login(req, await json(req, 4096)));
+        if (pathname === '/api/auth/set-password') return reply(res, ...await auth.setPassword(req, await json(req, 4096)));
         if (pathname === '/api/auth/logout') return reply(res, ...await auth.logout(req));
       }
       if (pathname.startsWith('/api/')) {
         const user = await auth.user(req);
-        if (!user) return reply(res, 401, { error: 'Verify your Morgan email to continue.' });
+        if (!user) return reply(res, 401, { error: 'Sign in to continue.' });
         for (const feature of features) {
           if (await feature({ req, res, url, db, user, json: limit => json(req, limit),
             reply: (status, body) => reply(res, status, body) })) return;
@@ -112,9 +111,6 @@ export function createApp({ db, secret, sendCode, secure = false, now, ai = {}, 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const env = process.env;
   const secure = env.NODE_ENV === 'production';
-  if (secure && (!env.AUTH_SECRET || env.AUTH_SECRET.length < 32)) {
-    throw new Error('Set AUTH_SECRET to a random secret of at least 32 characters in production.');
-  }
   if (env.RENDER === 'true' && !env.DATABASE_URL?.trim()) {
     throw new Error('Set DATABASE_URL to the Supabase Session pooler URL in Render.');
   }
@@ -125,6 +121,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     if (url) {
       await db.get('SELECT id FROM users LIMIT 1');
       await ensureProfileSchema(db);
+      await ensurePasswordSchema(db);
     }
   } catch (error) {
     await db?.close();
@@ -134,6 +131,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   }
   const host = env.HOST || '127.0.0.1';
   const port = Number(env.PORT || 3000);
-  createApp({ db, secret: env.AUTH_SECRET || randomBytes(32), sendCode: makeEmailSender(env), secure, ai: { env } })
+  createApp({ db, secure, ai: { env } })
     .listen(port, host, () => console.log(`Bear Marketplace listening on ${host}:${port}`));
 }

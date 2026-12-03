@@ -42,7 +42,7 @@ async function start(t, ai, emails = ['ai-test@morgan.edu']) {
   return Object.assign(request, { db, url, tokens });
 }
 
-test('AI rejects missing, expired, non-Morgan, and cross-origin sessions before a provider call', async t => {
+test('AI rejects missing, expired, malformed-email, and cross-origin sessions before a provider call', async t => {
   let calls = 0;
   const request = await start(t, { env: providerEnv, fetchImpl: async () => { calls++; return Response.json(providerBody()); } },
     ['ai-test@morgan.edu', 'not-a-student@other@morgan.edu']);

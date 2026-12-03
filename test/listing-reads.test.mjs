@@ -23,10 +23,8 @@ function insertListing(db, sellerId, fields) {
 
 async function startApp(t) {
   const db = openDatabase(':memory:');
-  const codes = new Map();
   const app = createApp({
-    db, secret: 'test-secret',
-    sendCode: async (email, code) => { codes.set(email, code); },
+    db,
     features: [listingReads]
   }).listen(0, '127.0.0.1');
   await once(app, 'listening');
@@ -39,9 +37,8 @@ async function startApp(t) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   });
   async function signIn(email) {
-    assert.equal((await post('/api/auth/request-code', { email })).status, 200);
-    const response = await post('/api/auth/verify-code', { email, code: codes.get(email) });
-    assert.equal(response.status, 200);
+    const response = await post('/api/auth/register', { email, password: 'fixture-password' });
+    assert.equal(response.status, 201);
     const cookie = response.headers.get('set-cookie').split(';')[0];
     const { id } = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     const get = async (query = '') => {

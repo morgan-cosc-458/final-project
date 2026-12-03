@@ -2,11 +2,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { ensureProfileSchema } from '../server/profile-schema.mjs';
+import { ensurePasswordSchema, ensureProfileSchema } from '../server/profile-schema.mjs';
 import { connectPostgres, databaseUrlFromEnv } from '../server/data-store.mjs';
 
 const tables = {
-  users: ['id', 'email', 'verified_at', 'display_name', 'bio', 'avatar', 'avatar_mime'],
+  users: ['id', 'email', 'verified_at', 'display_name', 'bio', 'avatar', 'avatar_mime', 'password_hash'],
   listings: ['id', 'seller_id', 'title', 'description', 'category', 'condition', 'term', 'type',
     'price_cents', 'trade_terms', 'pickup_area', 'photo', 'photo_mime', 'created_at'],
   conversations: ['id', 'listing_id', 'listing_title', 'buyer_id', 'seller_id', 'buyer_read_id', 'seller_read_id'],
@@ -36,6 +36,7 @@ export async function applySchema(store) {
     await client.query(schema);
   });
   await ensureProfileSchema(store);
+  await ensurePasswordSchema(store);
 }
 
 export async function importSnapshot(store, snapshot) {

@@ -6,9 +6,8 @@ import { openDatabase } from '../server/db.mjs';
 
 test('only the verified buyer and seller can read and reply to a listing conversation', async (t) => {
   const db = openDatabase(':memory:');
-  let code;
   const server = createApp({
-    db, secret: 'test-secret', sendCode: async (_email, value) => { code = value; }
+    db
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(async () => {
@@ -21,9 +20,8 @@ test('only the verified buyer and seller can read and reply to a listing convers
   });
   async function signIn(username) {
     const email = username + '@morgan.edu';
-    assert.equal((await send('/api/auth/request-code', { email })).status, 200);
-    const response = await send('/api/auth/verify-code', { email, code });
-    assert.equal(response.status, 200);
+    const response = await send('/api/auth/register', { email, password: 'fixture-password' });
+    assert.equal(response.status, 201);
     return response.headers.get('set-cookie').split(';')[0];
   }
 
@@ -42,7 +40,7 @@ test('only the verified buyer and seller can read and reply to a listing convers
     photo: { mime: 'image/png', base64: photo.toString('base64') }
   });
   assert.deepEqual((await saved.json()).profile, {
-    name: 'Maya Brooks', bio: 'Books and dorm gear.', email: 'seller@morgan.edu', photoUrl: '/api/account/avatar'
+    hasPassword: true, name: 'Maya Brooks', bio: 'Books and dorm gear.', email: 'seller@morgan.edu', photoUrl: '/api/account/avatar'
   });
   assert.equal((await fetch(accountUrl + '/avatar')).status, 401);
   const avatar = await fetch(accountUrl + '/avatar', { headers: { cookie: seller } });

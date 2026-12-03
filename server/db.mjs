@@ -151,5 +151,34 @@ export function openDatabase(path) {
       COMMIT;
     `);
   }
+  if (db.prepare('PRAGMA user_version').get().user_version === 5) {
+    db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      if (db.prepare('PRAGMA user_version').get().user_version === 5) {
+        db.exec(`
+          CREATE TABLE users_next (
+            id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, verified_at INTEGER NOT NULL,
+            display_name TEXT, bio TEXT NOT NULL DEFAULT '' CHECK (length(bio) <= 300),
+            avatar BLOB CHECK (length(avatar) BETWEEN 1 AND 1048576),
+            avatar_mime TEXT CHECK (avatar_mime IN ('image/jpeg','image/png','image/webp')),
+            password_hash TEXT
+          );
+          INSERT INTO users_next (id, email, verified_at, display_name, bio, avatar, avatar_mime)
+          SELECT id, email, verified_at, display_name, bio, avatar, avatar_mime FROM users;
+          DROP TABLE users;
+          ALTER TABLE users_next RENAME TO users;
+          PRAGMA user_version = 6;
+        `);
+        if (db.prepare('PRAGMA foreign_key_check').get()) throw new Error('Account migration found an invalid foreign key.');
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      if (db.isTransaction) db.exec('ROLLBACK');
+      db.close();
+      throw error;
+    }
+    db.exec('PRAGMA foreign_keys = ON');
+  }
   return db;
 }

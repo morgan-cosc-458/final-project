@@ -15,13 +15,5 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
-      - key: LOCAL_EMAIL_CODES
-        value: "0"
-      - key: AUTH_SECRET
-        generateValue: true
       - key: DATABASE_URL
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: EMAIL_FROM
         sync: false

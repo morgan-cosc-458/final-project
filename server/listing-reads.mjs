@@ -1,6 +1,6 @@
 // Person 3: verified marketplace reads (GET /api/listings).
 // Registered as a feature in createApp({ features }), so the server only calls it
-// for API requests that already carry a verified @morgan.edu session.
+// for API requests that already carry a authenticated session.
 import { categories, terms, listingTypes } from '../public/catalog.mjs';
 
 export const feedLimit = 60;

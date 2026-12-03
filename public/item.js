@@ -34,7 +34,7 @@ function render(listing) {
     ['Semester', label(termLabels, listing.term)],
     ['Listing type', label(typeLabels, listing.type)],
     ['Pickup location', label(pickupLabels, listing.pickupArea) || 'By arrangement'],
-    ['Seller', listing.sellerName || 'Morgan seller'],
+    ['Seller', listing.sellerName || 'Marketplace seller'],
     ['Posted', new Date(listing.createdAt).toLocaleDateString()]
   ];
   if (listing.tradeTerms) facts.push(['Trade terms', listing.tradeTerms]);
@@ -63,7 +63,7 @@ async function load() {
   try {
     const response = await fetch('/api/listings/' + id);
     if (response.status === 401) {
-      status.textContent = 'Sign in with your Morgan email to view this listing.';
+      status.textContent = 'Sign in to view this listing.';
       signIn.hidden = false;
       return;
     }
