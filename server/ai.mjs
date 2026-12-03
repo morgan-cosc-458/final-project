@@ -29,7 +29,7 @@ function redact(text) {
 function readDraft(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   // Older deployed seller pages send description without type. Keep that
-  // shape working while new clients use the Person 4 details/type contract.
+  // shape working while new clients use Nasif's details/type contract.
   const legacy = !Object.hasOwn(body, 'details') && !Object.hasOwn(body, 'type');
   const details = legacy ? body.description : body.details;
   if (!boundedText(body.title, 100) || typeof details !== 'string' || details.length > 1500 ||
